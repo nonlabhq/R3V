@@ -30,11 +30,11 @@
 
 **用自己的儲存空間（由一個人設定）：** 選 **Create a team**，照步驟建立 Cloudflare R2 的 bucket 和金鑰（約 5 分鐘），或填入其他 S3 相容的儲存空間。R3V 確認後會給你一組 **connection code**，傳給隊友；隊友選 **Join a team** 貼上即可。
 
-接著下載團隊的專案，或加入你自己的。詳細說明請看 [入門指南](docs/getting-started.md)（英文）：怎麼在 R3V Cloud 和自己的儲存空間之間選擇、日常使用、備份，以及 AI agent。
+接著下載團隊的專案，或加入你自己的。詳細說明請看 [入門指南](docs/zh-TW/getting-started.md)：怎麼在 R3V Cloud 和自己的儲存空間之間選擇、日常使用、備份，以及 AI agent。
 
 ## 更多
 
-- [入門指南](docs/getting-started.md)（含讓 AI agent 在你的專案上工作）
+- [入門指南](docs/zh-TW/getting-started.md)（含讓 AI agent 在你的專案上工作）
 - [命令列工具](docs/cli.md)
 - [給 Git 使用者的 R3V](docs/git-users.md) 與 [詞彙表](docs/glossary.md)
 - [給 AI agent 的說明](docs/agents.md)（Claude Code、Codex、Cursor…）
