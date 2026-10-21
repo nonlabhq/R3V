@@ -32,7 +32,7 @@ import TeamHome from "./lib/TeamHome.svelte";
 import ProjectSettings from "./lib/ProjectSettings.svelte";
 import ProjectHeader from "./lib/ProjectHeader.svelte";
 import TeamActivity from "./shared/team/TeamActivity.svelte";
-import { sectionFolds, sectionOrders, sectionShowAll, setSectionOrder } from "./lib/sections.svelte";
+import { homeSectionFolds, sectionFolds, sectionOrders, sectionShowAll, setSectionOrder } from "./lib/sections.svelte";
 const { api } = mocks;
 
 const project = (name: string, section = "", sectionName = "") =>
@@ -47,6 +47,7 @@ const overview = (canEditSections = true, sections = [engine, tools]) => ({
 beforeEach(() => {
   for (const k of Object.keys(mocks.fns)) delete mocks.fns[k];
   for (const k of Object.keys(sectionFolds)) delete sectionFolds[k];
+  for (const k of Object.keys(homeSectionFolds)) delete homeSectionFolds[k];
   for (const k of Object.keys(sectionOrders)) delete sectionOrders[k];
   for (const k of Object.keys(sectionShowAll)) delete sectionShowAll[k];
   localStorage.clear();
@@ -332,6 +333,9 @@ describe("TeamHome's sections", () => {
     await fireEvent.click(screen.getByRole("button", { name: /Engine/ }));
     expect(screen.queryByTitle("C:/Beat")).toBeNull();
     expect(screen.getByTitle("C:/Song")).toBeTruthy();
+    // (the home's own: the side panel's sections stay as they were)
+    expect(sectionFolds).toEqual({});
+    expect(JSON.parse(localStorage.getItem("r3v.homeSectionsFolded")!)).toEqual({ s1: true });
   });
 
   it("puts a + at the end of the Projects band: a choice with sections to change, else a project", async () => {

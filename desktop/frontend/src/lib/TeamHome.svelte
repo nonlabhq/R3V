@@ -13,7 +13,7 @@
   import { appTeamSource } from "./teamSource";
   import { toast } from "./notify.svelte";
   import { errorText } from "./api";
-  import { blockSpan, cardsShown, columnsFor, foldSection, groupBySection, orderedSections, sectionFolds, sectionShowAll,
+  import { blockSpan, cardsShown, columnsFor, foldHomeSection, groupBySection, orderedSections, homeSectionFolds, sectionShowAll,
     toggleShowAll } from "./sections.svelte";
 
   // A team's home (a click on the team in the sidebar): who's in it, what
@@ -191,11 +191,11 @@
                side while they fit, in order; then the projects in none -->
           <div class="blocks" style:--cols={cols} bind:this={blocksEl}>
             {#each grouped.slice(0, -1) as g (g.id)}
-              {@const shut = !!sectionFolds[g.id]}
+              {@const shut = !!homeSectionFolds[g.id]}
               {@const all = !!sectionShowAll[g.id]}
               {@const shown = cardsShown(g.items.length, cols, all)}
               <div class="block" data-section={g.id} style:--span={shut ? 1 : blockSpan(g.items.length, cols)}>
-                <h3><button class="fold" aria-expanded={!shut} onclick={() => foldSection(g.id)}>
+                <h3><button class="fold" aria-expanded={!shut} onclick={() => foldHomeSection(g.id)}>
                   <span class="caret" aria-hidden="true">{shut ? "▸" : "▾"}</span>{g.name}<span class="count">{g.items.length}</span></button>
                   {#if !shut && g.items.length > 2 * cols}
                     <button class="fold more-cards" aria-expanded={all} onclick={() => toggleShowAll(g.id)}>

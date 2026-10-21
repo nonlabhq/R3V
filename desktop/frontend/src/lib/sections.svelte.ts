@@ -10,6 +10,7 @@ import { readOrder, sortByOrder } from "./order";
 // computer only).
 
 const FOLD_KEY = "r3v.sectionsFolded";
+const HOME_FOLD_KEY = "r3v.homeSectionsFolded";
 const orderKey = (team: string) => `r3v.sectionOrder:${team}`;
 
 // The orders set here since the app started, by team (the rest read when
@@ -37,9 +38,9 @@ export function setSectionOrder(team: string, ids: string[]) {
   try { localStorage.setItem(orderKey(team), JSON.stringify(ids)); } catch { /* not kept */ }
 }
 
-function readFolds(): Record<string, boolean> {
+function readFolds(key = FOLD_KEY): Record<string, boolean> {
   try {
-    const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? "{}");
+    const v = JSON.parse(localStorage.getItem(key) ?? "{}");
     return v && typeof v === "object" && !Array.isArray(v) ? v : {};
   } catch {
     return {};
@@ -52,6 +53,15 @@ export const sectionFolds = $state<Record<string, boolean>>(readFolds());
 export function foldSection(id: string) {
   sectionFolds[id] = !sectionFolds[id];
   try { localStorage.setItem(FOLD_KEY, JSON.stringify(sectionFolds)); } catch { /* not kept */ }
+}
+
+/** The sections folded on the team's home, by id: its own, apart from the
+ * side panel's (folding one doesn't fold the other). */
+export const homeSectionFolds = $state<Record<string, boolean>>(readFolds(HOME_FOLD_KEY));
+
+export function foldHomeSection(id: string) {
+  homeSectionFolds[id] = !homeSectionFolds[id];
+  try { localStorage.setItem(HOME_FOLD_KEY, JSON.stringify(homeSectionFolds)); } catch { /* not kept */ }
 }
 
 // The team's home packs its sections in one grid of cards: each section a
