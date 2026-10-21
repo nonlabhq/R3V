@@ -1,5 +1,7 @@
 # Project rules (`.r3v.yaml`)
 
+Which files a project's versions leave out, and how its files merge.
+
 A project's rules say which files are left out of versions. They are in one place: the `.r3v.yaml` file in the project folder, committed with the project, so the whole team follows the same rules (and so can an agent reading the project).
 
 R3V writes the file when a project is added (or opened, when it has none): it names the presets it finds, such as **ableton** for a Live project, marked `# found by R3V`. Change the file freely. In the app: the project's **Settings** › **Rules**.

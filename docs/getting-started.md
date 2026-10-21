@@ -1,6 +1,7 @@
 # Getting started
 
 Setting R3V up for yourself or a team, and using it every day (Windows).
+
 The command line: [cli.md](cli.md). Coming from Git: [git-users.md](git-users.md).
 The words: [glossary.md](glossary.md).
 

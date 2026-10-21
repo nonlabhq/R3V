@@ -1,12 +1,13 @@
 # Glossary
 
+The words R3V uses in the app, on the command line and in these pages, and how each compares with Git's.
+
 One word for one thing, in the app (for people), on the command line (for
-agents and scripts) and in these documents; and how each compares with
-Git's. New text in the app or the CLI uses these words. Git users: see
+agents and scripts) and in these pages. New text in the app or the CLI uses these words. Git users: see
 [git-users.md](git-users.md) for the ideas behind the differences.
 
-The app's words are its English texts (the keys of every translation);
-the Traditional Chinese column is what `zh-TW.json` says.
+The app's words are its English texts, which every translation follows;
+the Traditional Chinese column is what the app says in Traditional Chinese.
 
 ## The model in a paragraph
 
@@ -30,7 +31,7 @@ committed stay with their place: going to another branch or version
 | Connection code | Connection code | 連線代碼 | `connection-code`, `remote <code>` | remote URL + credentials | Holds the storage keys: never shown, logged or committed |
 | Download a project | Download | 下載 | `clone` | `git clone` | |
 | Version | Version, Versions (tab) | 版本 | `log` | commit | Keeps its branch (`made_on`); the whole folder, never a patch |
-| Your changes | Your changes | 你的變更 | `status` | working tree + index | No staging area: untick files in the list to leave them for later (`Repo.Only`) |
+| Your changes | Your changes | 你的變更 | `status` | working tree + index | No staging area: untick files in the list to leave them for later |
 | Commit | Commit & Share | 提交並分享 | `commit -m` | `git commit` + `git push` | One step. Teammates' versions are merged in first; a conflict stops it with nothing changed |
 | Commit here only | (no team: Commit) | 提交 | `commit --local` | `git commit` | Shared by the next commit |
 | Discard | Discard changes | 捨棄變更 | `discard` | `git restore`, `git reset --hard` | Asked first in the app; an agent asks the user |

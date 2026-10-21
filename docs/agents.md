@@ -1,7 +1,8 @@
 # R3V for AI agents
 
-How an AI agent (Claude Code, Codex, Cursor…) uses R3V in a user's
-project. Also in the CLI: `r3v help agents` (this page, for the installed
+How an AI agent (Claude Code, Codex, Cursor…) uses R3V in a user's project.
+
+Also in the CLI: `r3v help agents` (this page, for the installed
 version) and `r3v help agents --snippet` (a few lines for a project's
 `AGENTS.md` or `CLAUDE.md`).
 
