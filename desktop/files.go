@@ -114,7 +114,7 @@ type FileVersion struct {
 
 // FileHistory lists the versions of the current branch that changed path.
 func (a *App) FileHistory(root, file string) ([]FileVersion, error) {
-	r, unlock, err := a.open(root)
+	r, unlock, _, err := a.openRead(root) // (reads only: never waits for a program committing)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +149,7 @@ const maxLastChange = 2000
 // newest version that changed it (along the branch's first parents), for
 // the Files tab's "last change".
 func (a *App) LastChanges(root string) (map[string]Version, error) {
-	r, unlock, err := a.open(root)
+	r, unlock, _, err := a.openRead(root) // (reads only: never waits for a program committing)
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +224,7 @@ func lastChangesOf(r *project.Repo, head string) (map[string]Version, error) {
 // FileDiff describes how a set changed between two versions ("" for from:
 // the set was added), as diff lines.
 func (a *App) FileDiff(root, file, from, to string) ([]string, error) {
-	r, unlock, err := a.open(root)
+	r, unlock, _, err := a.openRead(root) // (reads only: never waits for a program committing)
 	if err != nil {
 		return nil, err
 	}
@@ -285,7 +285,7 @@ func readText(r *project.Repo, file, version string) ([]byte, error) {
 // with a few around them.
 // fromFile: the file's path in from, when it was elsewhere ("" for file).
 func (a *App) TextDiff(root, file, from, to string, whole bool, fromFile string) (*TextChanges, error) {
-	r, unlock, err := a.open(root)
+	r, unlock, _, err := a.openRead(root) // (reads only: never waits for a program committing)
 	if err != nil {
 		return nil, err
 	}
@@ -349,7 +349,7 @@ type TextContent struct {
 
 // TextFile reads a text file in a version ("" for the project folder now).
 func (a *App) TextFile(root, file, version string) (*TextContent, error) {
-	r, unlock, err := a.open(root)
+	r, unlock, _, err := a.openRead(root) // (reads only: never waits for a program committing)
 	if err != nil {
 		return nil, err
 	}
