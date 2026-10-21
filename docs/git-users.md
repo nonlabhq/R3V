@@ -1,5 +1,7 @@
 # R3V for Git users
 
+Where R3V differs from Git, and why, for people who know Git already.
+
 R3V is version control for creative projects (Ableton Live sets, Unity,
 Unreal, Godot), made for people who have never used Git. If you have, most
 of it will feel familiar; this page is about where it doesn't. The words

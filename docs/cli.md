@@ -1,7 +1,8 @@
 # Command line tool
 
-The desktop app covers everyday use. The command line tool `r3v.exe` is for
-a few advanced tasks, scripts and AI agents. It is installed in the `bin`
+The r3v command: for scripts, AI agents and a few advanced tasks; the desktop app covers everyday use.
+
+The command line tool `r3v.exe` is installed in the `bin`
 folder of the R3V install folder (`%LOCALAPPDATA%\Programs\R3V\bin`), and
 the installer puts that folder on your PATH: open a new terminal and type
 `r3v`.

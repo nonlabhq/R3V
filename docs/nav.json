@@ -1,0 +1,88 @@
+{
+  "sections": [
+    {
+      "title": "Using R3V",
+      "pages": [
+        {
+          "path": "docs/getting-started.md",
+          "slug": "getting-started",
+          "title": "Getting started",
+          "summary": "Setting R3V up for yourself or a team, and using it every day (Windows)."
+        },
+        {
+          "path": "docs/git-users.md",
+          "slug": "git-users",
+          "title": "R3V for Git users",
+          "summary": "Where R3V differs from Git, and why, for people who know Git already."
+        }
+      ]
+    },
+    {
+      "title": "AI agents",
+      "pages": [
+        {
+          "path": "docs/agents.md",
+          "slug": "agents",
+          "title": "R3V for AI agents",
+          "summary": "How an AI agent (Claude Code, Codex, Cursor…) uses R3V in a user's project."
+        }
+      ]
+    },
+    {
+      "title": "Reference",
+      "pages": [
+        {
+          "path": "docs/cli.md",
+          "slug": "cli",
+          "title": "Command line tool",
+          "summary": "The r3v command: for scripts, AI agents and a few advanced tasks; the desktop app covers everyday use."
+        },
+        {
+          "path": "docs/profiles.md",
+          "slug": "rules",
+          "title": "Project rules",
+          "summary": "Which files a project's versions leave out, and how its files merge."
+        },
+        {
+          "path": "docs/glossary.md",
+          "slug": "glossary",
+          "title": "Glossary",
+          "summary": "The words R3V uses in the app, on the command line and in these pages, and how each compares with Git's."
+        }
+      ]
+    }
+  ],
+  "languages": {
+    "en": {
+      "name": "English"
+    },
+    "zh-TW": {
+      "name": "繁體中文",
+      "fallback": "en",
+      "pages": [
+        {
+          "path": "docs/zh-TW/getting-started.md",
+          "slug": "getting-started",
+          "title": "入門指南",
+          "summary": "為自己或團隊設定 R3V，以及每天怎麼使用（Windows）。"
+        }
+      ]
+    }
+  },
+  "external": [
+    "docs/design/agent-identity.md",
+    "docs/design/agent-workspaces.md",
+    "docs/design/backup.md",
+    "docs/design/locks.md",
+    "docs/design/moving.md",
+    "docs/design/parking.md",
+    "docs/design/steps.md",
+    "docs/design/team-settings.md"
+  ],
+  "internal": [
+    "docs/README.md",
+    "docs/agents-snippet.md",
+    "docs/development.md",
+    "docs/design/"
+  ]
+}
