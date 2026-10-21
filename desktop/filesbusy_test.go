@@ -52,3 +52,37 @@ func TestFilesReadWhileBusy(t *testing.T) {
 		t.Fatalf("waited for the other program: %v", took)
 	}
 }
+
+// One of the app's own steps waiting for that program (a share, say) holds
+// the app's turn on the project meanwhile: the Files tab's reads don't
+// queue behind it.
+func TestFilesReadBehindAWaitingStep(t *testing.T) {
+	root := localSong(t)
+	a := NewApp()
+	other, _ := project.Open(root)
+	release, err := other.Lock(time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	waiting := make(chan struct{})
+	go func() {
+		close(waiting)
+		if _, unlock, err := a.open(root); err == nil { // (waits for the other program)
+			unlock()
+		}
+	}()
+	<-waiting
+	time.Sleep(100 * time.Millisecond) // (it has the app's turn now)
+
+	start := time.Now()
+	if _, err := a.ProjectFiles(root, false); err != nil {
+		t.Fatalf("files: %v", err)
+	}
+	if _, err := a.FileHistory(root, "x.txt"); err != nil {
+		t.Fatalf("history: %v", err)
+	}
+	if took := time.Since(start); took > 5*time.Second {
+		t.Fatalf("queued behind the waiting step: %v", took)
+	}
+}
