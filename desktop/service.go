@@ -137,6 +137,26 @@ func (a *App) lock(root string) func() {
 	return l.Unlock
 }
 
+// lockWithin is lock, waiting at most d: ok false (and unlock a no-op)
+// when another of the app's steps kept the project that long.
+func (a *App) lockWithin(root string, d time.Duration) (unlock func(), ok bool) {
+	a.mu.Lock()
+	l, found := a.locks[root]
+	if !found {
+		l = &sync.Mutex{}
+		a.locks[root] = l
+	}
+	a.mu.Unlock()
+	for deadline := time.Now().Add(d); ; time.Sleep(10 * time.Millisecond) {
+		if l.TryLock() {
+			return l.Unlock, true
+		}
+		if time.Now().After(deadline) {
+			return func() {}, false
+		}
+	}
+}
+
 func (a *App) open(root string) (*project.Repo, func(), error) {
 	a.working.Add(1)
 	unlock0 := a.lock(root)
@@ -161,13 +181,21 @@ func (a *App) open(root string) (*project.Repo, func(), error) {
 // is free at once, else read only (another program holds it, an agent
 // committing say: nothing is written here, and busy says so) rather than
 // wait for it.
+//
+// The app's own steps on the project wait their turn (lock), and one that
+// waits for another program holds that turn meanwhile (open waits up to
+// 30 s): a read doesn't queue behind it either, it reads as it is.
 func (a *App) openRead(root string) (r *project.Repo, unlock func(), busy bool, err error) {
 	a.working.Add(1)
-	unlock0 := a.lock(root)
+	unlock0, ours := a.lockWithin(root, readLockWait)
 	free := func() { unlock0(); a.working.Add(-1) }
 	if r, err = project.Open(root); err != nil {
 		free()
 		return nil, nil, false, err
+	}
+	if !ours {
+		r.ReadOnly = true
+		return r, free, true, nil
 	}
 	release, err := r.Lock(readLockWait)
 	if errors.Is(err, project.ErrBusy) {
