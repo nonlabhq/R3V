@@ -32,7 +32,7 @@ export interface MemberLook {
  * authorId: the member (looks are by it); actor: the AI agent that made it
  * (none: a person did). What the graph's segments use, where the data has
  * it: files: how many files it changed; check: its checks' result ("pass",
- * "fail"; none: not checked; a checked version is never in a segment);
+ * "fail"; none: not checked; one that failed is never in a segment);
  * step: the agent's step it was made in (a segment never spans two). */
 export interface GraphVersion {
   id: string;

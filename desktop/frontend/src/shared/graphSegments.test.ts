@@ -30,10 +30,12 @@ describe("segments", () => {
     expect(s.files).toBeUndefined(); // (the versions don't say)
   });
 
-  it("keeps a person's versions, checked ones, merges, milestones and what the caller keeps their own", () => {
+  it("keeps a person's versions, failed checks, merges, milestones and what the caller keeps their own", () => {
     expect(runs(history({ r5: { actor: null } })).map((s) => s.ids)).toEqual([["r4", "r3", "r2"]]); // (r7, r6: two)
     expect(runs(history({ r5: { check: "fail" } })).map((s) => s.ids)).toEqual([["r4", "r3", "r2"]]);
-    expect(runs(history({ r4: { check: "pass" } })).map((s) => s.ids)).toEqual([["r7", "r6", "r5"]]);
+    expect(runs(history({ r4: { check: "running" } })).map((s) => s.ids)).toEqual([["r7", "r6", "r5"]]);
+    // (a pass folds: an agent's merges carry the pass of what they bring in)
+    expect(runs(history({ r4: { check: "pass" } })).map((s) => s.ids)).toEqual(runs(history({})).map((s) => s.ids));
     expect(runs(history(), ["r5"]).map((s) => s.ids)).toEqual([["r4", "r3", "r2"]]);
     expect(runs(history(), ["r4", "r6"])).toEqual([]); // (runs of two or one stay as they are)
     // r6 merges main's m1 in: a person's merge is its own node; an agent's
