@@ -31,29 +31,66 @@ func cmdBranch(args []string) error {
 	if len(args) >= 2 && args[0] == "new" {
 		// (the name may be several words: `r3v branch new Mia's verse`)
 		var words []string
-		agent := false
-		for _, a := range args[1:] {
-			if a == "--agent" || a == "-agent" {
+		agent, from := false, ""
+		for i := 1; i < len(args); i++ {
+			switch a := args[i]; {
+			case a == "--agent" || a == "-agent":
 				agent = true
-				continue
+			case (a == "--from" || a == "-from") && i+1 < len(args):
+				i++
+				from = args[i]
+			case strings.HasPrefix(a, "--from="):
+				from = strings.TrimPrefix(a, "--from=")
+			default:
+				words = append(words, a)
 			}
-			words = append(words, a)
 		}
 		if len(words) == 0 {
-			return usageError("usage: r3v branch new NAME [--agent]")
+			return usageError("usage: r3v branch new NAME [--from BRANCH] [--agent]")
 		}
 		name := strings.Join(words, " ")
-		key, err := r.NewBranchWith(name, project.BranchOptions{Switch: true, Agent: agent})
+		if from == "" {
+			key, err := r.NewBranchWith(name, project.BranchOptions{Switch: true, Agent: agent})
+			if err != nil {
+				return err
+			}
+			result("branch", map[string]any{"op": "new", "key": key, "name": name, "agent": agent, "head": r.Head()}, func() {
+				what := "branch"
+				if agent {
+					what = "agent branch"
+				}
+				fmt.Printf("created %s %q from your current version and switched to it\n", what, name)
+				fmt.Printf("versions you commit now go to this branch; merge back with `r3v switch main` + `r3v merge %q`\n", name)
+			})
+			return nil
+		}
+		// From another branch's newest version: made there, then switched
+		// to as `switch` does (your changes parked, Live checked first).
+		fromKey, err := r.ResolveBranch(from)
 		if err != nil {
 			return err
 		}
-		result("branch", map[string]any{"op": "new", "key": key, "name": name, "agent": agent, "head": r.Head()}, func() {
+		if err := guardLiveAlways(r, false); err != nil {
+			return err
+		}
+		defer tidy(r)
+		key, err := r.NewBranchWith(name, project.BranchOptions{Agent: agent, From: fromKey})
+		if err != nil {
+			return err
+		}
+		res, err := r.SwitchBranch(key, false)
+		if err != nil {
+			return fmt.Errorf("branch %q made from %s's newest version, not switched to (`r3v switch %s`): %w", name, from, key, err)
+		}
+		result("branch", map[string]any{"op": "new", "key": key, "name": name, "agent": agent, "from": fromKey, "head": r.Head(),
+			"move": moveOf(r, res.Park, res.Relinked)}, func() {
 			what := "branch"
 			if agent {
 				what = "agent branch"
 			}
-			fmt.Printf("created %s %q from your current version and switched to it\n", what, name)
-			fmt.Printf("versions you commit now go to this branch; merge back with `r3v switch main` + `r3v merge %q`\n", name)
+			fmt.Printf("created %s %q from %s's newest version (%s) and switched to it\n", what, name, from, short(res.To))
+			printPark(res.Park)
+			fmt.Printf("versions you commit now go to this branch; merge back with `r3v switch %s` + `r3v merge %q`\n", from, name)
 		})
 		return nil
 	}

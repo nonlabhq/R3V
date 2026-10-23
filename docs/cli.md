@@ -101,6 +101,7 @@ names the team for everyone. The code contains the key: send it privately.
 r3v branch                    # list branches and their latest versions
 r3v branch new yi-ideas       # start a branch from your current version
 r3v branch new NAME --agent   # an AI agent's branch, working for you
+r3v branch new NAME --from main  # from main's newest version, and switch to it
 r3v switch main
 r3v merge yi-ideas --preview  # what would come in and what conflicts
 r3v merge yi-ideas            # merge into your branch and share

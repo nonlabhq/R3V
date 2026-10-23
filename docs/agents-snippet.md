@@ -29,7 +29,8 @@ This project is versioned with R3V (`.r3v/`): commit, update and merge with `r3v
 - Working beside other agents, each in a workspace of its own (`r3v workspace list --json`): stay in
   yours. A change refused by the hook, or `files_locked_by_agent`, means another agent or the user is
   on that file (textures, models, sounds): don't wait or retry, do other work and tell the user. The
-  user merges your branch; don't merge into it yourself unless asked. After running the tests or a
+  user merges your branch; don't merge into it yourself unless asked. The next piece of work, once
+  it's merged: `r3v branch new NAME --from <the branch it merged into>`. After running the tests or a
   build, record what they said: `r3v result tests pass -m "cargo test: 214 passed"` (or `fail`).
 - What is tracked: `.r3v.yaml` (syntax: `r3v help rules`). Leave out caches, renders and build
   outputs (`rules: - ignore: "cache/"`); `r3v rules explain <file>` says why a file is tracked.
