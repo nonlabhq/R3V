@@ -105,6 +105,15 @@ describe("branch graph", () => {
       [{ name: "main", latest: "a" }], "main", "main", "a");
     expect(loop.chainOf.size).toBe(3);
   });
+  it("places branches in the order they were made, not a branch's whole family first", () => {
+    // a: from m1, the oldest; dev: from m2; b: out of a, after dev was made.
+    const g4 = branchGraph([
+      { id: "b2", parents: ["b1"] }, { id: "b1", parents: ["a2"] }, { id: "d2", parents: ["d1"] }, { id: "d1", parents: ["m2"] },
+      { id: "a2", parents: ["a1"] }, { id: "m2", parents: ["m1"] }, { id: "a1", parents: ["m1"] }, { id: "m1", parents: [] },
+    ], [{ name: "main", latest: "m2" }, { name: "a", latest: "a2" }, { name: "dev", latest: "d2" }, { name: "b", latest: "b2" }], "main");
+    expect(["a1", "d1", "b1"].map((id) => g4.chainOf.get(id)!.col)).toEqual([1, 2, 3]);
+  });
+
   it("takes turns in a column or two for branches each made from where the last one ended", () => {
     // w1..w4 each start at the last one's end, each merged into dev, all
     // archived since (dev doesn't list them): not a step further out each.

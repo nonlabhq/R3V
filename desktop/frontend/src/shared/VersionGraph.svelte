@@ -434,7 +434,7 @@
     return { v, park, branch: c.name, left, top, right, arrow: Math.min(Math.max(14, ny - top), cardHeight - 14) };
   });
 
-  // At first (and on double-click): main in the middle, a short history in
+  // Main in the middle, a short history in
   // the middle too, a long one from the top.
   function resetView() {
     zoom = 1;
@@ -443,11 +443,12 @@
     panX = Math.min(Math.max(width / 2 - center, lo), hi);
     panY = Math.max(covered, (boxHeight - height) / 2);
   }
-  // Until you move it, the view follows the column's size (and the graph's).
+  // Until you move it, the view follows the column's size (and the graph's),
+  // where you are in sight, as the crosshair puts it.
   let moved = false;
   $effect(() => {
     width; boxHeight; center; height; covered;
-    if (!moved && width && boxHeight && (versions.length || pending)) resetView();
+    if (!moved && width && boxHeight && (versions.length || pending)) home();
   });
   // Some of the graph always stays in sight.
   let toolbarWidth = $state(0); // (kept inside the card when the graph is narrow)
@@ -462,20 +463,24 @@
     clamp();
   }
   function zoomReset() {
-    if (zoom === 1) { moved = false; resetView(); return; }
+    if (zoom === 1) { moved = false; home(); return; }
     zoomBy(1 / zoom);
   }
   // The crosshair: back to 100% and the first view, with your changes (or
   // the version you are on) in sight; what is picked stays picked.
   function locate() {
     moved = false;
+    home();
+  }
+  // The first view, with your changes (or the version you are on) in it.
+  function home() {
     resetView();
     const id = pending ? "pending" : head;
     const c = id === "pending" ? pendAt : g.chainOf.get(id);
     if (!id || !c) return;
     const nx = panX + x(c.col), ny = panY + (id === "pending" ? yRow(0) : y(id));
-    if (nx < 40 || nx > width - 40) { panX = width / 2 - x(c.col); moved = true; }
-    if (ny < covered + 40 || ny > boxHeight - 40) { panY = Math.max(boxHeight / 3, covered + LABEL_H + 12) - (ny - panY); moved = true; }
+    if (nx < 40 || nx > width - 40) panX = width / 2 - x(c.col);
+    if (ny < covered + 40 || ny > boxHeight - 40) panY = Math.max(boxHeight / 3, covered + LABEL_H + 12) - (ny - panY);
     clamp();
   }
   // Back to what matters now: your changes when you have some, else the
@@ -539,7 +544,7 @@
     }
   }
   function ondblclick(e: MouseEvent) {
-    if (!(e.target as HTMLElement).closest("button, .card, .toolbar")) { moved = false; resetView(); }
+    if (!(e.target as HTMLElement).closest("button, .card, .toolbar")) { moved = false; home(); }
   }
   // Scroll: up and down (sideways with a trackpad or Shift); Ctrl+scroll
   // zooms around the pointer. (Not passive: the page mustn't scroll.)

@@ -126,9 +126,8 @@ export function branchGraph(versions: GraphVersion[], branches: { name: string; 
     c.parent = p === c ? undefined : p;
   }
 
-  // Columns: down the tree from main (children in the order they were
-  // made), each in the nearest free column right of its parent's (free from
-  // a row above its top, for its label, to where it split). A branch made
+  // Columns: each branch in the nearest free column right of its parent's
+  // (free from a row above its top, for its label, to where it split). A branch made
   // from where its parent ended (the next piece of work, started from the
   // last one's end) looks as far left as its parent did: one after another,
   // they take turns in a column or two instead of a step further out each.
@@ -139,13 +138,20 @@ export function branchGraph(versions: GraphVersion[], branches: { name: string; 
     const from = startOf(c);
     return { top: row.get(c.tip)! - 1, bottom: from !== undefined && row.has(from) ? row.get(from)! : versions.length };
   };
-  const children = (p: Chain | undefined) => chains.filter((c) => !c.main && c.parent === p)
-    .sort((a, b) => span(b).bottom - span(a).bottom || a.name.localeCompare(b.name));
   const used = new Map<number, { top: number; bottom: number }[]>();
   let right = 0;
-  const placed = new Set<Chain>();
   const ended = (c: Chain, p: Chain) => !c.empty && !p.empty && startOf(c) === p.tip;
-  const place = (c: Chain, from: number) => {
+  // In the order they were made (where they split, the oldest first),
+  // never a branch's whole family before the next: one made early stays
+  // nearer its parent than those made since out of another branch.
+  const searched = new Map<Chain, number>(); // (the column each looked right of)
+  if (top) searched.set(top, -1);
+  const order = chains.filter((c) => !c.main)
+    .sort((a, b) => span(b).bottom - span(a).bottom || a.name.localeCompare(b.name));
+  for (const c of order) {
+    const p = c.parent && searched.has(c.parent) ? c.parent : top;
+    const from = !p || p === top ? 0 : ended(c, p) ? searched.get(p)! : p.col;
+    searched.set(c, from);
     const s = span(c);
     for (let col = from + 1; ; col++) {
       const taken = used.get(col) ?? [];
@@ -156,15 +162,8 @@ export function branchGraph(versions: GraphVersion[], branches: { name: string; 
         break;
       }
     }
-    placed.add(c);
     right = Math.max(right, c.col);
-    for (const k of children(c)) if (!placed.has(k)) place(k, ended(k, c) ? from : c.col);
-  };
-  if (top) {
-    placed.add(top);
-    for (const k of children(top)) place(k, 0);
   }
-  for (const c of chains) if (!c.main && !placed.has(c)) place(c, 0); // (loops, none above)
 
   // The main branch's colour, then the palette's in order (tokens.css).
   let n = 0;
