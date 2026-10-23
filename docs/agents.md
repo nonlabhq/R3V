@@ -327,7 +327,10 @@ many `team_only_files` is expected, not history lost.
 
 `branch new NAME --agent` starts an agent's branch (its kind is `agent`,
 its owner the member you work for; on a team that keeps branch
-names): `r3v branch` shows them marked.
+names): `r3v branch` shows them marked. `branch new NAME --from BRANCH`
+starts it at BRANCH's newest version instead of yours, then switches to
+it as `switch` does (changes not committed are parked); the result has
+`from` and `move` (as `switch`'s).
 
 `branch archive NAME` puts a branch away (versions stay; not main, not the
 one you're on); `branch archived` lists them; `branch unarchive NAME` brings
@@ -565,6 +568,11 @@ workspace at a time; code is never locked (it merges hunk by hunk).
   wait or retry: go on with other work** and tell the user.
 - Files the user changed in their own copy and hasn't committed are
   theirs: refused too.
+- The next piece of work in the same workspace, once the last is merged:
+  `r3v branch new NAME --from BRANCH` (BRANCH: the one your work merges
+  into) starts it at that branch's newest version, not at the end of your
+  last piece of work. The history then shows each piece coming out of
+  the integration line.
 - Working in parallel yourself (a second task at once): not in a git
   worktree. R3V doesn't see one (it has no `.r3v`), so the work there is
   never committed, shared or merged, and R3V run in one fails with

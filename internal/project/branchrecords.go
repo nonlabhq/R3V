@@ -65,24 +65,43 @@ type BranchOptions struct {
 	// computer's member (its owner). Needs a team that keeps branch
 	// records: a branch that can't say whose it is isn't made.
 	Agent bool
+	// From: the branch (its key) to start from, at its newest version on
+	// the team, instead of the current version (a new piece of work from
+	// the integration line, not from the end of the last one). The project
+	// doesn't go on with it here: switch to it after (Switch is ignored).
+	From string
 }
 
-// NewBranchWith starts a branch called name at the current version and
-// returns its key.
+// NewBranchWith starts a branch called name at the current version (or
+// o.From's newest) and returns its key.
 func (r *Repo) NewBranchWith(name string, o BranchOptions) (string, error) {
 	c, err := r.Client()
 	if err != nil {
 		return "", err
+	}
+	parent, at := r.BranchName(), r.Head()
+	if o.From != "" {
+		heads, err := c.Branches(r.Config.ProjectID)
+		if err != nil {
+			return "", err
+		}
+		if at = heads[o.From]; at == "" {
+			return "", r.noBranch(c, heads, o.From, "")
+		}
+		parent = o.From
 	}
 	store, ok := remote.BranchRecordsOf(c)
 	if !ok {
 		if o.Agent {
 			return "", fmt.Errorf("an agent's branch says whose it is: %w", remote.ErrNoBranchRecords)
 		}
+		if o.From != "" {
+			return name, r.createBranchAt(c, name, at)
+		}
 		return name, r.createBranch(name, o.Switch)
 	}
 	color, switchTo := o.Color, o.Switch
-	if r.Head() == "" {
+	if at == "" {
 		return "", errors.New("save a first version before creating branches")
 	}
 	if name, err = remote.CleanBranchName(name); err != nil {
@@ -109,7 +128,7 @@ func (r *Repo) NewBranchWith(name string, o BranchOptions) (string, error) {
 		return ok || k == r.BranchName() || recs[k].Deleted != nil && !recs[k].Removed
 	})
 	// The record first: stopped before the branch, it is never shown.
-	rec := remote.BranchRecord{Name: name, Color: color, Parent: r.BranchName(), From: r.Head()}
+	rec := remote.BranchRecord{Name: name, Color: color, Parent: parent, From: at}
 	if o.Agent {
 		rec.Kind = remote.BranchAgent
 		rec.Owner, _ = r.Identity()
@@ -117,7 +136,28 @@ func (r *Repo) NewBranchWith(name string, o BranchOptions) (string, error) {
 	if err := store.PutBranchRecord(pid, key, rec); err != nil {
 		return "", err
 	}
+	if o.From != "" {
+		return key, r.createBranchAt(c, key, at)
+	}
 	return key, r.createBranch(key, switchTo)
+}
+
+// createBranchAt starts branch name at version at, one the team has
+// (another branch's newest), the project staying where it is.
+func (r *Repo) createBranchAt(c remote.Backend, name, at string) error {
+	if info, err := c.Info(); err == nil {
+		if err := remote.CheckNotMoving(info); err != nil {
+			return err
+		}
+	}
+	if err := c.UpdateBranch(r.Config.ProjectID, name, "", at); err != nil {
+		var conflict *remote.ErrConflict
+		if errors.As(err, &conflict) {
+			return fmt.Errorf("branch %q already exists", name)
+		}
+		return err
+	}
+	return nil
 }
 
 // SetBranchRecord renames branch key and sets its colour, for the whole

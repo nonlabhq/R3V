@@ -61,7 +61,7 @@ setup (the first time, in this order):
 
 branches (advanced):
   branch                                 list branches
-  branch new NAME [--agent]              start a branch from your current version (--agent: an agent's)
+  branch new NAME [--from BRANCH] [--agent]  start a branch from your current version (--from: from BRANCH's newest; --agent: an agent's)
   branch archive NAME                    put a branch away (its versions stay)
   branch archived                        list archived branches
   branch unarchive NAME                  bring an archived branch back where it was
