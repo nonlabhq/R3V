@@ -1605,6 +1605,7 @@
 "Made by {tool} ({model})": "由 {tool}（{model}）完成",
 "Made by {tool}": "由 {tool} 完成",
 "An agent's branch": "AI 代理的分支",
+"Archived branch": "已封存的分支",
 "Your changes: agents leave it alone until you commit": "你的變更：在你提交之前，代理不會動它",
 "{name} holds {file}. Breaking the lock lets you and other agents change it; what {name} changed there may then need your decisions when its branch is merged.": "{file} 由 {name} 鎖定中。強制解除後，你和其他代理都能修改它；{name} 在裡面改的內容，到合併它的分支時可能需要你來決定。",
 "Hide agents' branches": "隱藏代理的分支",

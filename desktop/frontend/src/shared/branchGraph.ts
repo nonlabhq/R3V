@@ -12,6 +12,7 @@ export type GraphVersion = { id: string; parents: string[]; branch?: string };
 
 export type Chain = {
   name: string;   // the branch ("" for one gone since, or versions of no branch)
+  key: string;    // the branch its versions say they were made on (one gone too; "" none)
   tip: string;    // its newest version here
   ids: string[];  // its versions, newest first
   col: number;    // 0 the middle; > 0 right (< 0: left, not used now)
@@ -57,7 +58,7 @@ export function branchGraph(versions: GraphVersion[], branches: { name: string; 
     let c = byKey.get(v.branch);
     if (!c) {
       const named = known.has(v.branch) || v.branch === current;
-      c = { name: named ? v.branch : "", tip: v.id, ids: [], col: 0, main: v.branch === mainBranch, mine: false, color: 0 };
+      c = { name: named ? v.branch : "", key: v.branch, tip: v.id, ids: [], col: 0, main: v.branch === mainBranch, mine: false, color: 0 };
       byKey.set(v.branch, c);
       chains.push(c);
     }
@@ -71,7 +72,7 @@ export function branchGraph(versions: GraphVersion[], branches: { name: string; 
     if (!byID.has(tip) || chainOf.has(tip)) return;
     let c = name ? chains.find((x) => x.name === name) : undefined;
     if (!c) {
-      c = { name, tip, ids: [], col: 0, main, mine: false, color: 0 };
+      c = { name, key: name, tip, ids: [], col: 0, main, mine: false, color: 0 };
       chains.push(c);
     }
     for (let id: string | undefined = tip; id && byID.has(id) && !chainOf.has(id); id = byID.get(id)!.parents[0]) {
@@ -103,7 +104,7 @@ export function branchGraph(versions: GraphVersion[], branches: { name: string; 
   for (const b of branches) {
     const tip = b.latest || (b.name === current ? head : "");
     if (!b.name || !byID.has(tip) || chains.some((c) => c.name === b.name)) continue;
-    chains.push({ name: b.name, tip, ids: [], col: 0, main: false, mine: false, color: 0, empty: true });
+    chains.push({ name: b.name, key: b.name, tip, ids: [], col: 0, main: false, mine: false, color: 0, empty: true });
   }
   // Whatever is left came in through merges: its own lines.
   for (const v of versions) walk("", v.id, false);
@@ -127,7 +128,10 @@ export function branchGraph(versions: GraphVersion[], branches: { name: string; 
 
   // Columns: down the tree from main (children in the order they were
   // made), each in the nearest free column right of its parent's (free from
-  // a row above its top, for its label, to where it split).
+  // a row above its top, for its label, to where it split). A branch made
+  // from where its parent ended (the next piece of work, started from the
+  // last one's end) looks as far left as its parent did: one after another,
+  // they take turns in a column or two instead of a step further out each.
   const span = (c: Chain) => {
     // (an empty branch: from where it starts up to its label; the one you
     // are on, up to the top, where your changes are)
@@ -140,6 +144,7 @@ export function branchGraph(versions: GraphVersion[], branches: { name: string; 
   const used = new Map<number, { top: number; bottom: number }[]>();
   let right = 0;
   const placed = new Set<Chain>();
+  const ended = (c: Chain, p: Chain) => !c.empty && !p.empty && startOf(c) === p.tip;
   const place = (c: Chain, from: number) => {
     const s = span(c);
     for (let col = from + 1; ; col++) {
@@ -153,7 +158,7 @@ export function branchGraph(versions: GraphVersion[], branches: { name: string; 
     }
     placed.add(c);
     right = Math.max(right, c.col);
-    for (const k of children(c)) if (!placed.has(k)) place(k, c.col);
+    for (const k of children(c)) if (!placed.has(k)) place(k, ended(k, c) ? from : c.col);
   };
   if (top) {
     placed.add(top);
@@ -163,7 +168,7 @@ export function branchGraph(versions: GraphVersion[], branches: { name: string; 
 
   // The main branch's colour, then the palette's in order (tokens.css).
   let n = 0;
-  for (const c of chains) c.color = c.main ? 0 : c.name && laneOf ? laneOf(c.name) : (n++ % 12) + 1;
+  for (const c of chains) c.color = c.main ? 0 : c.key && laneOf ? laneOf(c.key) : (n++ % 12) + 1;
 
   const edges: Edge[] = [];
   for (const v of versions) {
