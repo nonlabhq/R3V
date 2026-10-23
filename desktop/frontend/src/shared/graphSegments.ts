@@ -8,7 +8,7 @@ import type { GraphVersion } from "./types";
 // agent merges into dev a version or two at a time folds on both sides,
 // one edge between the two. What tells the story of the project always
 // stays a node of its own: where a branch starts, merges made by a person,
-// milestones, checked versions, a person's versions, each line's newest
+// milestones, versions whose checks failed, a person's versions, each line's newest
 // and oldest, and what the caller keeps (the version you are on, the one
 // picked…).
 
@@ -48,9 +48,10 @@ export function segmentRuns(given: GraphVersion[], g: BranchGraph, keep: Set<str
   let runs: GraphVersion[][] = [];
   for (const c of g.chains) {
     const last = c.ids[c.ids.length - 1];
-    // (a person's merge is a person's version: its own node)
+    // (a person's merge is a person's version: its own node; a passed check
+    // folds: an agent's merges carry the pass of what they bring in, nearly all of them)
     const stays = (v: GraphVersion) => keep.has(v.id) || bases.has(v.id) || !v.actor
-      || !!v.check || v.id === c.tip || v.id === last;
+      || (!!v.check && v.check !== "pass") || v.id === c.tip || v.id === last;
     let run: GraphVersion[] = [];
     const flush = () => {
       if (run.length >= min) runs.push(run);
