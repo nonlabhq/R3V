@@ -160,12 +160,12 @@
   let segments = $derived.by(() => {
     if (filter.every) return [];
     const all = layoutAll(versions, branches, branch, "main", head, laneOf);
-    const runs = segmentRuns(versions, all, keep);
+    const runs = segmentRuns(versions, all, keep, undefined, opened);
     // The version picked and the one you are on come out of a closed
     // segment; in an open one they're shown already (picking one there
     // mustn't close what is around it).
     const inside = [selected, head].filter((id) => runs.some((s) => !opened.has(s.key) && s.ids.includes(id)));
-    return inside.length ? segmentRuns(versions, all, new Set([...keep, ...inside])) : runs;
+    return inside.length ? segmentRuns(versions, all, new Set([...keep, ...inside]), undefined, opened) : runs;
   });
   let laid = $derived(collapse(versions, segments, opened));
   let rowItems = $derived(laid.rows);
@@ -177,7 +177,10 @@
   const labelOf = (name: string) => branchLabel(branches, name);
   const segText = (s: Segment) => {
     const name = g.chainOf.get(s.id)?.name || g.chainOf.get(s.ids[0])?.name;
-    return [name ? labelOf(name) : "", tn(s.ids.length, "{n} version", "{n} versions"), spanText(s.from, s.to, language()),
+    // (an integrating agent's run says its merges: all of them, else how many of its versions)
+    const merges = tn(s.merges, "{n} merge", "{n} merges");
+    const count = s.merges === s.ids.length ? [merges] : [tn(s.ids.length, "{n} version", "{n} versions"), s.merges * 2 > s.ids.length ? merges : ""];
+    return [name ? labelOf(name) : "", ...count, spanText(s.from, s.to, language()),
       s.files !== undefined ? tn(s.files, "{n} file change", "{n} file changes") : ""].filter(Boolean).join(" · ");
   };
   const countText = (n: number) => {

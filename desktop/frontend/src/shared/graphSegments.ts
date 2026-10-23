@@ -3,11 +3,14 @@ import type { GraphVersion } from "./types";
 
 // Segments: agents commit often (hundreds of versions in an afternoon), so
 // a run of an agent's versions on one branch's line is drawn as one node
-// ("lane/render · 47 versions · 2h"), opened by a click. What tells the
-// story of the project always stays a node of its own: where a branch
-// starts and what it branches from or is merged from, merges, milestones,
-// checked versions, a person's versions, each line's newest and oldest,
-// and what the caller keeps (the version you are on, the one picked…).
+// ("lane/render · 47 versions · 2h"), opened by a click. An agent's merges
+// and versions merged into another line fold too: a lane an integrating
+// agent merges into dev a version or two at a time folds on both sides,
+// one edge between the two. What tells the story of the project always
+// stays a node of its own: where a branch starts, merges made by a person,
+// milestones, checked versions, a person's versions, each line's newest
+// and oldest, and what the caller keeps (the version you are on, the one
+// picked…).
 
 export type Segment = {
   id: string;     // "seg:" + key: its row in the graph
@@ -17,33 +20,33 @@ export type Segment = {
   from: string;   // the oldest one's time, and the newest one's
   to: string;
   files?: number; // files changed, summed over its versions (when the versions say)
+  merges: number; // how many of its versions are merges
 };
 
 // (the fewest versions worth a segment: two would hide only one row)
 export const MIN_RUN = 3;
 
 /** The runs of versions that can be one node each, in the graph g drawn
- * from versions. keep: versions that stay their own nodes. */
-export function segmentRuns(versions: GraphVersion[], g: BranchGraph, keep: Set<string>, min = MIN_RUN): Segment[] {
+ * from versions. keep: versions that stay their own nodes; open: the keys
+ * of segments opened (drawn as their versions). */
+export function segmentRuns(versions: GraphVersion[], g: BranchGraph, keep: Set<string>, min = MIN_RUN,
+  open: Set<string> = new Set()): Segment[] {
   const byID = new Map(versions.map((v) => [v.id, v]));
-  // Versions a line of another branch comes out of, or is merged from.
-  const joints = new Set<string>();
-  for (const v of versions) {
-    v.parents.forEach((p, i) => { if (i > 0 || g.chainOf.get(p) !== g.chainOf.get(v.id)) joints.add(p); });
+  // Where a branch's line starts: what its oldest version comes out of.
+  const bases = new Set<string>();
+  for (const c of g.chains) {
+    const from = c.ids.length ? byID.get(c.ids[c.ids.length - 1])?.parents[0] : undefined;
+    if (from !== undefined && g.chainOf.get(from) !== c) bases.add(from);
   }
-  const out: Segment[] = [];
+  let runs: GraphVersion[][] = [];
   for (const c of g.chains) {
     const last = c.ids[c.ids.length - 1];
-    const stays = (v: GraphVersion) => keep.has(v.id) || joints.has(v.id) || v.parents.length > 1 || !v.actor
+    // (a person's merge is a person's version: its own node)
+    const stays = (v: GraphVersion) => keep.has(v.id) || bases.has(v.id) || !v.actor
       || !!v.check || v.id === c.tip || v.id === last;
     let run: GraphVersion[] = [];
     const flush = () => {
-      if (run.length >= min) {
-        const files = run.some((v) => v.files !== undefined) ? run.reduce((n, v) => n + (v.files ?? 0), 0) : undefined;
-        const key = run[run.length - 1].id;
-        out.push({ id: "seg:" + key, key, ids: run.map((v) => v.id), branch: run[0].branch, from: run[run.length - 1].time,
-          to: run[0].time, ...(files !== undefined ? { files } : {}) });
-      }
+      if (run.length >= min) runs.push(run);
       run = [];
     };
     for (const id of c.ids) {
@@ -56,12 +59,56 @@ export function segmentRuns(versions: GraphVersion[], g: BranchGraph, keep: Set<
     }
     flush();
   }
-  return out;
+  runs = untangle(versions, runs, min, open);
+  return runs.map((run) => {
+    const files = run.some((v) => v.files !== undefined) ? run.reduce((n, v) => n + (v.files ?? 0), 0) : undefined;
+    const key = run[run.length - 1].id;
+    return { id: "seg:" + key, key, ids: run.map((v) => v.id), branch: run[0].branch, from: run[run.length - 1].time,
+      to: run[0].time, ...(files !== undefined ? { files } : {}), merges: run.filter((v) => v.parents.length > 1).length };
+  });
+}
+
+// A closed segment is drawn at its newest version's row, so what was made
+// from its versions on another line (a merge of them) must be drawn above
+// that row, or its edge would point up. Where it isn't (the lane went on
+// after dev's last merge of it, dev's segment opened), the run is cut
+// there, the versions newer than that child a run of their own. Cutting
+// only moves segments down, so it is repeated until nothing is cut.
+function untangle(versions: GraphVersion[], runs: GraphVersion[][], min: number, open: Set<string>): GraphVersion[][] {
+  if (!runs.length) return runs;
+  const row = new Map(versions.map((v, i) => [v.id, i]));
+  const children = new Map<string, string[]>();
+  for (const v of versions) for (const p of v.parents) children.set(p, [...(children.get(p) ?? []), v.id]);
+  const closed = (r: GraphVersion[]) => !open.has(r[r.length - 1].id);
+  for (;;) {
+    const runOf = new Map<string, GraphVersion[]>();
+    for (const r of runs) if (closed(r)) for (const v of r) runOf.set(v.id, r);
+    const drawn = (id: string) => row.get(runOf.get(id)?.[0].id ?? id)!;
+    let cut: { r: GraphVersion[]; at: number } | undefined;
+    for (const r of runs) {
+      if (!closed(r)) continue;
+      const top = row.get(r[0].id)!;
+      let at = -1;
+      for (const v of r) for (const c of children.get(v.id) ?? []) {
+        if (runOf.get(c) === r) continue;
+        const d = drawn(c);
+        if (d >= top && d > at) at = d;
+      }
+      if (at >= 0) { cut = { r, at }; break; }
+    }
+    if (!cut) return runs;
+    const { r, at } = cut;
+    const parts = [r.filter((v) => row.get(v.id)! < at), r.filter((v) => row.get(v.id)! > at)].filter((p) => p.length >= min);
+    runs = runs.flatMap((x) => (x === r ? parts : [x]));
+  }
 }
 
 /** What the graph lays out: the versions, each closed segment one row in
  * place of its versions (at its newest one's row: what comes out of it is
- * above, what it comes from below), parents pointing at it. */
+ * above, what it comes from below), parents pointing at it. A segment's
+ * parents are its versions' from outside it, the line it comes out of
+ * first; parents in one segment are one, so the many merges between two
+ * folded runs are one edge. */
 export function collapse<V extends GraphVersion>(versions: V[], segments: Segment[], open: Set<string>):
   { rows: { id: string; parents: string[]; branch: string }[]; segs: Map<string, Segment> } {
   const segs = new Map<string, Segment>();
@@ -73,14 +120,23 @@ export function collapse<V extends GraphVersion>(versions: V[], segments: Segmen
   }
   if (!segs.size) return { rows: versions, segs };
   const parentsOf = new Map(versions.filter((v) => into.has(v.id)).map((v) => [v.id, v.parents]));
+  const pointed = (parents: string[], self = "") => {
+    const out: string[] = [];
+    for (const p of parents) {
+      const q = into.get(p)?.id ?? p;
+      if (q !== self && !out.includes(q)) out.push(q);
+    }
+    return out;
+  };
   const rows: { id: string; parents: string[]; branch: string }[] = [];
   for (const v of versions) {
     const s = into.get(v.id);
     if (s) {
-      if (s.ids[0] === v.id) rows.push({ id: s.id, parents: parentsOf.get(s.key) ?? [], branch: s.branch });
+      // (oldest first: its first parent is where the run comes out of)
+      if (s.ids[0] === v.id) rows.push({ id: s.id, parents: pointed([...s.ids].reverse().flatMap((id) => parentsOf.get(id) ?? []), s.id), branch: s.branch });
       continue;
     }
-    rows.push(v.parents.some((p) => into.has(p)) ? { ...v, parents: v.parents.map((p) => into.get(p)?.id ?? p) } : v);
+    rows.push(v.parents.some((p) => into.has(p)) ? { ...v, parents: pointed(v.parents) } : v);
   }
   return { rows, segs };
 }
