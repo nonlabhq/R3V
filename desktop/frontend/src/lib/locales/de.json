@@ -1605,6 +1605,7 @@
 "Made by {tool} ({model})": "Erstellt von {tool} ({model})",
 "Made by {tool}": "Erstellt von {tool}",
 "An agent's branch": "Branch eines Agenten",
+"Archived branch": "Archivierter Branch",
 "Your changes: agents leave it alone until you commit": "Deine Änderungen: Agenten lassen die Datei in Ruhe, bis du committest",
 "{name} holds {file}. Breaking the lock lets you and other agents change it; what {name} changed there may then need your decisions when its branch is merged.": "{name} hat {file} gesperrt. Wird die Sperre aufgehoben, können du und andere Agenten die Datei ändern; was {name} daran geändert hat, braucht dann vielleicht deine Entscheidungen, wenn sein Branch zusammengeführt wird.",
 "Hide agents' branches": "Branches der Agenten ausblenden",

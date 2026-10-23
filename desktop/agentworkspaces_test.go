@@ -170,4 +170,9 @@ func TestAppRemoveWorkspaceDone(t *testing.T) {
 	if err != nil || len(gone) != 1 || gone[0].Name != added.Branch {
 		t.Errorf("its branch archived: %+v %v", gone, err)
 	}
+	// (the graph still names its line)
+	part, err := a.TeamState(root)
+	if err != nil || len(part.ArchivedNames) != 1 || part.ArchivedNames[0].Name != added.Branch || part.ArchivedNames[0].Label == "" {
+		t.Errorf("archived names: %+v %v", part.ArchivedNames, err)
+	}
 }

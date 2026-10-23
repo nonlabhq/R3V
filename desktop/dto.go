@@ -256,7 +256,9 @@ type State struct {
 	// BranchGone: from TeamState (TeamPart.BranchGone).
 	BranchGone *ArchivedBranch `json:"branchGone"`
 	Milestones []Milestone     `json:"milestones"` // (TeamPart.Milestones)
-	LocksOffer bool            `json:"locksOffer"` // (TeamPart.LocksOffer)
+	// ArchivedNames: from TeamPart.ArchivedNames.
+	ArchivedNames []ArchivedBranch `json:"archivedNames"`
+	LocksOffer    bool             `json:"locksOffer"` // (TeamPart.LocksOffer)
 	// AgentWorkspaces: the Agents view is offered (a team's project, its
 	// main copy); WorkspaceCount its workspaces here.
 	// WorkspaceOf: this copy is a workspace, of the project in that folder.

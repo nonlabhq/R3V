@@ -91,6 +91,19 @@ describe("VersionGraph", () => {
     expect(onselect).toHaveBeenLastCalledWith("m3");
   });
 
+  it("names an archived branch's line, faded and marked, with no settings", async () => {
+    // idea: i2 - i1 from m1, merged into m3 and archived since.
+    const hist = [{ ...version("m3", "Mix", ["m2", "i2"]), branch: "main" }, { ...version("i2", "Verse", ["i1"]), branch: "idea" },
+      { ...version("i1", "Hook", ["m1"]), branch: "idea" }, { ...version("m2", "Bass", ["m1"]), branch: "main" }, { ...version("m1", "Sketch", []), branch: "main" }];
+    const { onselect } = show({ versions: hist, onsettings: vi.fn(), archived: [{ name: "idea", latest: "", label: "Chorus idea" }] });
+    const label = screen.getByText("Chorus idea").closest(".label")!;
+    expect(label.classList.contains("gone")).toBe(true);
+    expect(label.querySelector("[title='Archived branch']")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Branch settings" })).toHaveLength(1); // (main's only)
+    await fireEvent.click(screen.getByText("Chorus idea"));
+    expect(onselect).toHaveBeenLastCalledWith("i2");
+  });
+
   it("opens a branch's settings from the right half of its label", async () => {
     const onsettings = vi.fn();
     const { onselect } = show({ branches: [main, { name: "idea", latest: "m3" }], onsettings });

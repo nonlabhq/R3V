@@ -3980,6 +3980,11 @@ export class State {
     "milestones": Milestone[];
 
     /**
+     * ArchivedNames: from TeamPart.ArchivedNames.
+     */
+    "archivedNames": ArchivedBranch[];
+
+    /**
      * (TeamPart.LocksOffer)
      */
     "locksOffer": boolean;
@@ -4112,6 +4117,9 @@ export class State {
         if (!("milestones" in $$source)) {
             this["milestones"] = [];
         }
+        if (!("archivedNames" in $$source)) {
+            this["archivedNames"] = [];
+        }
         if (!("locksOffer" in $$source)) {
             this["locksOffer"] = false;
         }
@@ -4153,6 +4161,7 @@ export class State {
         const $$createField31_0 = $$createType9;
         const $$createField33_0 = $$createType84;
         const $$createField34_0 = $$createType86;
+        const $$createField35_0 = $$createType87;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("rules" in $$parsedSource) {
             $$parsedSource["rules"] = $$createField0_0($$parsedSource["rules"]);
@@ -4198,6 +4207,9 @@ export class State {
         }
         if ("milestones" in $$parsedSource) {
             $$parsedSource["milestones"] = $$createField34_0($$parsedSource["milestones"]);
+        }
+        if ("archivedNames" in $$parsedSource) {
+            $$parsedSource["archivedNames"] = $$createField35_0($$parsedSource["archivedNames"]);
         }
         return new State($$parsedSource as Partial<State>);
     }
@@ -4264,8 +4276,8 @@ export class StepsInfo {
      */
     static createFrom($$source: any = {}): StepsInfo {
         const $$createField2_0 = $$createType50;
-        const $$createField5_0 = $$createType88;
-        const $$createField6_0 = $$createType90;
+        const $$createField5_0 = $$createType89;
+        const $$createField6_0 = $$createType91;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("settings" in $$parsedSource) {
             $$parsedSource["settings"] = $$createField2_0($$parsedSource["settings"]);
@@ -4613,6 +4625,12 @@ export class TeamPart {
     "branchGone": ArchivedBranch | null;
 
     /**
+     * ArchivedNames: the names and colours of branches put away, which the
+     * graph shows on their lines, faded (name: the key; nothing else said).
+     */
+    "archivedNames": ArchivedBranch[];
+
+    /**
      * Milestones: versions given a name for the team, newest first.
      */
     "milestones": Milestone[];
@@ -4658,6 +4676,9 @@ export class TeamPart {
         if (!("branchGone" in $$source)) {
             this["branchGone"] = null;
         }
+        if (!("archivedNames" in $$source)) {
+            this["archivedNames"] = [];
+        }
         if (!("milestones" in $$source)) {
             this["milestones"] = [];
         }
@@ -4677,9 +4698,10 @@ export class TeamPart {
         const $$createField4_0 = $$createType39;
         const $$createField5_0 = $$createType39;
         const $$createField6_0 = $$createType5;
-        const $$createField8_0 = $$createType91;
+        const $$createField8_0 = $$createType92;
         const $$createField10_0 = $$createType84;
-        const $$createField11_0 = $$createType86;
+        const $$createField11_0 = $$createType87;
+        const $$createField12_0 = $$createType86;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("branches" in $$parsedSource) {
             $$parsedSource["branches"] = $$createField2_0($$parsedSource["branches"]);
@@ -4702,8 +4724,11 @@ export class TeamPart {
         if ("branchGone" in $$parsedSource) {
             $$parsedSource["branchGone"] = $$createField10_0($$parsedSource["branchGone"]);
         }
+        if ("archivedNames" in $$parsedSource) {
+            $$parsedSource["archivedNames"] = $$createField11_0($$parsedSource["archivedNames"]);
+        }
         if ("milestones" in $$parsedSource) {
-            $$parsedSource["milestones"] = $$createField11_0($$parsedSource["milestones"]);
+            $$parsedSource["milestones"] = $$createField12_0($$parsedSource["milestones"]);
         }
         return new TeamPart($$parsedSource as Partial<TeamPart>);
     }
@@ -5097,7 +5122,7 @@ export class TeamUsageView {
      * Creates a new TeamUsageView instance from a string or object.
      */
     static createFrom($$source: any = {}): TeamUsageView {
-        const $$createField5_0 = $$createType93;
+        const $$createField5_0 = $$createType94;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("projects" in $$parsedSource) {
             $$parsedSource["projects"] = $$createField5_0($$parsedSource["projects"]);
@@ -5170,7 +5195,7 @@ export class TeamWorkflowView {
         const $$createField4_0 = $$createType10;
         const $$createField5_0 = $$createType48;
         const $$createField6_0 = $$createType49;
-        const $$createField7_0 = $$createType95;
+        const $$createField7_0 = $$createType96;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("kinds" in $$parsedSource) {
             $$parsedSource["kinds"] = $$createField4_0($$parsedSource["kinds"]);
@@ -5250,7 +5275,7 @@ export class TextChanges {
      * Creates a new TextChanges instance from a string or object.
      */
     static createFrom($$source: any = {}): TextChanges {
-        const $$createField4_0 = $$createType97;
+        const $$createField4_0 = $$createType98;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("hunks" in $$parsedSource) {
             $$parsedSource["hunks"] = $$createField4_0($$parsedSource["hunks"]);
@@ -5390,7 +5415,7 @@ export class UndoPlan {
         const $$createField0_0 = $$createType10;
         const $$createField1_0 = $$createType10;
         const $$createField2_0 = $$createType43;
-        const $$createField4_0 = $$createType98;
+        const $$createField4_0 = $$createType99;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("changed" in $$parsedSource) {
             $$parsedSource["changed"] = $$createField0_0($$parsedSource["changed"]);
@@ -5601,7 +5626,7 @@ export class VerifyResult {
      * Creates a new VerifyResult instance from a string or object.
      */
     static createFrom($$source: any = {}): VerifyResult {
-        const $$createField3_0 = $$createType100;
+        const $$createField3_0 = $$createType101;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("problems" in $$parsedSource) {
             $$parsedSource["problems"] = $$createField3_0($$parsedSource["problems"]);
@@ -5719,7 +5744,7 @@ export class Version {
     static createFrom($$source: any = {}): Version {
         const $$createField5_0 = $$createType10;
         const $$createField6_0 = $$createType10;
-        const $$createField11_0 = $$createType102;
+        const $$createField11_0 = $$createType103;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("parents" in $$parsedSource) {
             $$parsedSource["parents"] = $$createField5_0($$parsedSource["parents"]);
@@ -5965,7 +5990,7 @@ export class WorkspaceRemoval {
      * Creates a new WorkspaceRemoval instance from a string or object.
      */
     static createFrom($$source: any = {}): WorkspaceRemoval {
-        const $$createField1_0 = $$createType104;
+        const $$createField1_0 = $$createType105;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("left" in $$parsedSource) {
             $$parsedSource["left"] = $$createField1_0($$parsedSource["left"]);
@@ -6106,21 +6131,22 @@ const $$createType83 = ArchivedBranch.createFrom;
 const $$createType84 = $Create.Nullable($$createType83);
 const $$createType85 = Milestone.createFrom;
 const $$createType86 = $Create.Array($$createType85);
-const $$createType87 = project$0.Session.createFrom;
-const $$createType88 = $Create.Nullable($$createType87);
-const $$createType89 = SessionSummary.createFrom;
-const $$createType90 = $Create.Array($$createType89);
-const $$createType91 = remote$0.Capabilities.createFrom;
-const $$createType92 = ProjectBytes.createFrom;
-const $$createType93 = $Create.Array($$createType92);
-const $$createType94 = WorkflowOverride.createFrom;
-const $$createType95 = $Create.Array($$createType94);
-const $$createType96 = textdiff$0.Hunk.createFrom;
-const $$createType97 = $Create.Array($$createType96);
-const $$createType98 = TakeBack.createFrom;
-const $$createType99 = VerifyProblem.createFrom;
-const $$createType100 = $Create.Array($$createType99);
-const $$createType101 = Actor.createFrom;
-const $$createType102 = $Create.Nullable($$createType101);
-const $$createType103 = WorkspaceLeft.createFrom;
-const $$createType104 = $Create.Nullable($$createType103);
+const $$createType87 = $Create.Array($$createType83);
+const $$createType88 = project$0.Session.createFrom;
+const $$createType89 = $Create.Nullable($$createType88);
+const $$createType90 = SessionSummary.createFrom;
+const $$createType91 = $Create.Array($$createType90);
+const $$createType92 = remote$0.Capabilities.createFrom;
+const $$createType93 = ProjectBytes.createFrom;
+const $$createType94 = $Create.Array($$createType93);
+const $$createType95 = WorkflowOverride.createFrom;
+const $$createType96 = $Create.Array($$createType95);
+const $$createType97 = textdiff$0.Hunk.createFrom;
+const $$createType98 = $Create.Array($$createType97);
+const $$createType99 = TakeBack.createFrom;
+const $$createType100 = VerifyProblem.createFrom;
+const $$createType101 = $Create.Array($$createType100);
+const $$createType102 = Actor.createFrom;
+const $$createType103 = $Create.Nullable($$createType102);
+const $$createType104 = WorkspaceLeft.createFrom;
+const $$createType105 = $Create.Nullable($$createType104);

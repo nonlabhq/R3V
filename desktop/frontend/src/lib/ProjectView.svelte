@@ -1209,7 +1209,7 @@
               {/if}
             {/snippet}
             <VersionGraph actions={cardActions} versions={st.history} branches={st.branches.map((b) => ({ name: b.name, latest: b.latest?.id ?? "", label: b.label, color: b.color, parent: b.parent, kind: b.kind }))}
-              branch={st.branch} head={st.head} incoming={incomingIds} {looks} milestones={st.milestones ?? []}
+              branch={st.branch} head={st.head} incoming={incomingIds} {looks} milestones={st.milestones ?? []} archived={(st.archivedNames ?? []).map((b) => ({ name: b.name, latest: "", label: b.label, color: b.color }))}
               onsettings={st.branchNames ? (key) => (branchSettings = key) : undefined}
               pending={st.changes.length} selected={shown} onselect={(id) => (graphPick = id)}
               parked={(st.parked ?? []).map((p) => ({ key: parkKey(p), base: p.base, files: p.files, since: p.since, where: placeOf(p) }))}

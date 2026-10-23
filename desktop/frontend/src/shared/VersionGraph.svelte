@@ -32,7 +32,7 @@
   // thousands moves as one of ten. What only the App has (your changes,
   // parked ones, what a card's buttons do) comes in through pending,
   // parked and the snippets: without them, the graph only shows and picks.
-  let { versions: allVersions, branches: allBranches, branch, head, incoming = new Set(), pending = 0, parked = [], selected, onselect, actions, parkedActions, reserve = 0, panelInset = 0, top: covered = 0, looks, milestones, onsettings, remember = "" }: {
+  let { versions: allVersions, branches: allBranches, branch, head, incoming = new Set(), pending = 0, parked = [], selected, onselect, actions, parkedActions, reserve = 0, panelInset = 0, top: covered = 0, looks, milestones, onsettings, remember = "", archived = [] }: {
     versions: V[];
     branches: GraphBranch[];
     branch: string;    // the branch you are on
@@ -52,6 +52,9 @@
     milestones?: GraphMilestone[]; // versions the team named
     onsettings?: (branch: string) => void; // a branch's settings (none: its label only picks)
     remember?: string; // where the graph's filter is kept on this computer (e.g. the project's folder)
+    // Branches put away: their lines say their names, faded (any other
+    // branch gone says its key). Never picked, folded or listed.
+    archived?: GraphBranch[];
   } = $props();
 
   // The filter (kept per project on this computer). Merged: branches whose
@@ -155,7 +158,9 @@
   // graph drawn: closed segments one row each. Each laid out again only
   // when what it is drawn from changed.
   const layoutAll = memoBranchGraph(), layout = memoBranchGraph();
-  const laneOf = (name: string) => branchLane(branches, name);
+  // (archived ones' names and colours too: their lines keep them)
+  let named = $derived(archived.length ? [...branches, ...archived] : branches);
+  const laneOf = (name: string) => branchLane(named, name);
   let keep = $derived(new Set([...branches.map((b) => b.latest), ...flags.keys(), ...parked.map((p) => p.base)]));
   let segments = $derived.by(() => {
     if (filter.every) return [];
@@ -174,7 +179,7 @@
   let g = $derived((rowItems === versions ? layoutAll : layout)(rowItems, branches, branch, "main", head, laneOf));
   // Segments opened, in the graph now: a bracket beside them groups them again.
   let openRuns = $derived(segments.filter((s) => opened.has(s.key) && g.row.has(s.ids[0]) && g.row.has(s.key)));
-  const labelOf = (name: string) => branchLabel(branches, name);
+  const labelOf = (name: string) => branchLabel(named, name);
   const segText = (s: Segment) => {
     const name = g.chainOf.get(s.id)?.name || g.chainOf.get(s.ids[0])?.name;
     // (an integrating agent's run says its merges: all of them, else how many of its versions)
@@ -257,7 +262,7 @@
   // your branch). Placed clear of the dots and of each other: centred, else
   // leaning to the branch's side, else a row higher. Positions are from the
   // middle column (dx) and the first row (y).
-  type Label = { id: string; name: string; color: number; dx: number; y: number; w: number; h: number };
+  type Label = { id: string; name: string; color: number; dx: number; y: number; w: number; h: number; gone?: boolean };
   let labels = $derived.by(() => {
     const out: Label[] = [];
     // The dots by row (a label is checked against the few rows it covers,
@@ -277,14 +282,17 @@
         out.every((l) => l.dx + l.w + 4 < dx || l.dx > dx + w + 4 || l.y + l.h + 4 < y || l.y > y + h + 4);
     };
     // (before the first version: your branch's name over your changes)
-    const first = pending && !headChain ? [{ name: branch, tip: "", col: 0, color: branchLane(branches, branch), empty: true }] : [];
+    const first = pending && !headChain ? [{ name: branch, key: branch, main: false, tip: "", col: 0, color: branchLane(branches, branch), empty: true }] : [];
     for (const c of [...g.chains, ...first]) {
-      if (!c.name) continue;
+      // (a line of a branch gone: its name, faded, with the archived mark)
+      const gone = !c.name && !!c.key && !c.main;
+      if (!c.name && !gone) continue;
+      const name = gone ? c.key : c.name;
       const atPending = pending && (c === headChain || !c.tip);
       const rowY = atPending ? 0 : c.empty ? g.row.get(c.tip)! + off - 0.8 : g.row.get(c.tip)! + off;
       // As wide as the name, up to LABEL_W (the settings button grows out
       // on hover: it takes no room).
-      const w = Math.min(LABEL_W, Math.ceil(textWidth(labelOf(c.name))) + 20 + (agentKeys.has(c.name) ? 14 : 0));
+      const w = Math.min(LABEL_W, Math.ceil(textWidth(labelOf(name))) + 20 + (agentKeys.has(name) || gone ? 14 : 0));
       const h = 24;
       const at = c.col * colW;
       const lean = c.col > 0 ? [at - w / 2, at - 14, at + 14 - w] : [at - w / 2, at + 14 - w, at - 14];
@@ -293,7 +301,7 @@
         const y = rowY * rowH + rowH / 2 - 16 - h - k * (LABEL_H - 4);
         for (const dx of lean) if (clear(dx, y, w, h)) { place = { dx, y }; break search; }
       }
-      out.push({ id: c.tip || "pending", name: c.name, color: c.color, ...place, w, h });
+      out.push({ id: c.tip || "pending", name, color: c.color, ...place, w, h, gone });
     }
     return out;
   });
@@ -593,6 +601,10 @@
 <svelte:window onpointerdown={(e) => { if (filterOpen && filterBox && !filterBox.contains(e.target as Node)) filterOpen = false; }}
   onkeydown={(e) => { if (filterOpen && e.key === "Escape") { filterOpen = false; authorsOpen = false; } }} />
 
+{#snippet archiveMark()}
+  <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="3.5" rx="1" /><path d="M2.8 6v6.5a1 1 0 0 0 1 1h8.4a1 1 0 0 0 1-1V6M6.3 9h3.4" stroke-linecap="round" /></svg>
+{/snippet}
+
 {#snippet spark()}
   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 9.4 6.6 14.5 8 9.4 9.4 8 14.5 6.6 9.4 1.5 8 6.6 6.6z" fill="currentColor" /></svg>
 {/snippet}
@@ -656,9 +668,9 @@
         {/if}
       {/each}
       {#each labels as l (l.name + "@" + l.id)}
-        <div class="label" style:left="{center + l.dx}px" style:top="{top + l.y}px" style:width="{l.w}px" style:height="{l.h}px" style:--c="var(--lane-{l.color})">
-          <button class="lpick" tabindex="-1" onclick={() => onselect(l.id)}>{#if agentKeys.has(l.name)}<span class="lagent" title={t("An agent's branch")}>{@render spark()}</span>{/if}<span class="bname">{labelOf(l.name)}</span></button>
-          {#if onsettings}
+        <div class="label" class:gone={l.gone} style:left="{center + l.dx}px" style:top="{top + l.y}px" style:width="{l.w}px" style:height="{l.h}px" style:--c="var(--lane-{l.color})">
+          <button class="lpick" tabindex="-1" title={l.gone ? t("Archived branch") : undefined} onclick={() => onselect(l.id)}>{#if l.gone}<span class="lagent">{@render archiveMark()}</span>{:else if agentKeys.has(l.name)}<span class="lagent" title={t("An agent's branch")}>{@render spark()}</span>{/if}<span class="bname">{labelOf(l.name)}</span></button>
+          {#if onsettings && !l.gone}
             <button class="lset" tabindex="-1" title={t("Branch settings")} aria-label={t("Branch settings")}
               onclick={() => onsettings(l.name)}><span aria-hidden="true">⋯</span></button>
           {/if}
@@ -1004,6 +1016,8 @@
   .label { position: absolute; border: var(--border-width) solid var(--tag-line); border-radius: var(--radius);
     background: var(--surface-raise); line-height: 1.2; box-shadow: inset var(--tag-bar) 0 0 0 var(--c); }
   .label:hover { border-color: var(--c); z-index: 2; }
+  .label.gone { opacity: .55; border-style: dashed; }
+  .label.gone:hover { opacity: 1; }
   .label button { position: absolute; margin: 0; border: none; border-radius: 0; background: transparent; }
   .lpick { inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 var(--sp-8); border-radius: var(--radius) !important; }
   .label .lpick:hover:not(:disabled) { background: transparent; }

@@ -588,7 +588,7 @@ func (a *App) State(root string) (*State, error) {
 	sw.lap("log")
 	st.Branches, st.Incoming, st.TakenBack, st.History = part.Branches, part.Incoming, part.TakenBack, part.History
 	st.BranchNames = keepsBranchRecords(r)
-	st.Milestones = part.Milestones
+	st.Milestones, st.ArchivedNames = part.Milestones, part.ArchivedNames
 	if part.OlderVersion != nil {
 		st.OlderVersion = part.OlderVersion
 	}
@@ -619,6 +619,9 @@ type TeamPart struct {
 	// BranchGone: the branch you are on was deleted from the team (nil
 	// otherwise): the page says so and offers it back.
 	BranchGone *ArchivedBranch `json:"branchGone"`
+	// ArchivedNames: the names and colours of branches put away, which the
+	// graph shows on their lines, faded (name: the key; nothing else said).
+	ArchivedNames []ArchivedBranch `json:"archivedNames"`
 	// Milestones: versions given a name for the team, newest first.
 	Milestones []Milestone `json:"milestones"`
 	// LocksOffer: offer to turn file locks on for the team (you its admin;
@@ -674,7 +677,7 @@ func (a *App) TeamState(root string) (*TeamPart, error) {
 // teamPart works out the team's side from a fetched view (nil: none), with
 // no network except, when fetchNames, the member list (cached a minute).
 func (a *App) teamPart(r *project.Repo, view *project.TeamView, fetchNames bool) (*TeamPart, error) {
-	part := &TeamPart{Online: view != nil, Branches: []Branch{}, Incoming: []Version{}, TakenBack: []Version{}, Milestones: []Milestone{}}
+	part := &TeamPart{Online: view != nil, Branches: []Branch{}, ArchivedNames: []ArchivedBranch{}, Incoming: []Version{}, TakenBack: []Version{}, Milestones: []Milestone{}}
 	part.Unshared = view != nil && view.Heads[r.BranchName()] == "" && r.Head() != ""
 	tips := map[string][]string{}
 	var infos []project.BranchInfo
@@ -686,6 +689,12 @@ func (a *App) teamPart(r *project.Repo, view *project.TeamView, fetchNames bool)
 			br := toBranch(b, recs[b.Name])
 			part.Branches = append(part.Branches, br)
 		}
+		for key, rec := range recs {
+			if view.Heads[key] == "" && rec.Name != "" && !rec.Removed {
+				part.ArchivedNames = append(part.ArchivedNames, ArchivedBranch{Name: key, Label: rec.Name, Color: rec.Color})
+			}
+		}
+		sort.Slice(part.ArchivedNames, func(i, j int) bool { return part.ArchivedNames[i].Name < part.ArchivedNames[j].Name })
 		if in, err := r.IncomingFrom(view.Heads); err == nil {
 			part.Incoming = toVersions(in, nil)
 		}
