@@ -387,6 +387,25 @@ describe("VersionGraph segments", () => {
     expect(dots()).toHaveLength(13);
   });
 
+  it("folds the integration line by what the view shows: the lane hidden, dev one segment", async () => {
+    // main merged dev, so the lane (merged too) is hidden; dev is yours
+    const merged = [{ ...version("m2", "Merge dev", ["m1", "D10"]), branch: "main", time: "2026-10-06T20:00:00Z" }, ...rhythm()];
+    const bs = [{ name: "main", latest: "m2" }, ...rhythmBranches.slice(1)];
+    show({ versions: merged, branches: bs, branch: "dev", head: "D10", selected: "D10", remember: "C:/Song" });
+    expect(dots().map((d) => d.getAttribute("data-id"))).toEqual(["m2", "D10", "d0", "m1"]);
+    expect(segNodes().map((s) => s.getAttribute("aria-label"))).toEqual(["dev · 9 merges · 3h"]);
+    // the lane shown: its merges into dev and its own segment, as before
+    await fireEvent.click(screen.getByRole("button", { name: "Graph filters" }));
+    await fireEvent.click(screen.getByRole("switch", { name: /Merged branches/ }));
+    expect(segNodes().map((s) => s.getAttribute("aria-label"))).toEqual(["dev · 9 merges · 3h", "lane · 8 versions · 2h"]);
+    expect(dots().map((d) => d.getAttribute("data-id"))).toEqual(["m2", "D10", "l10", "l1", "d0", "m1"]);
+    // dev opened, then the lane hidden again: dev's open state stays, nothing else folds over it
+    await fireEvent.click(segNodes()[0]);
+    await fireEvent.click(screen.getByRole("switch", { name: /Merged branches/ }));
+    expect(segNodes()).toHaveLength(0);
+    expect(dots()).toHaveLength(13);
+  });
+
   it("passes over a segment with ↑ ↓", async () => {
     const { onselect } = open({ selected: "r10" });
     await fireEvent.keyDown(screen.getByRole("listbox"), { key: "ArrowDown" });

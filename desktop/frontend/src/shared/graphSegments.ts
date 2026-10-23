@@ -29,8 +29,15 @@ export const MIN_RUN = 3;
 /** The runs of versions that can be one node each, in the graph g drawn
  * from versions. keep: versions that stay their own nodes; open: the keys
  * of segments opened (drawn as their versions). */
-export function segmentRuns(versions: GraphVersion[], g: BranchGraph, keep: Set<string>, min = MIN_RUN,
+export function segmentRuns(given: GraphVersion[], g: BranchGraph, keep: Set<string>, min = MIN_RUN,
   open: Set<string> = new Set()): Segment[] {
+  // Segments follow what the view shows: versions are those drawn (lanes
+  // folded away or out of the range are not), and a parent hidden from it
+  // makes nothing a merge, a branch's start or a cut. Hidden, the many
+  // merges of folded lanes into dev are dev's own line, and fold.
+  const shown = new Set(given.map((v) => v.id));
+  const merges = new Set(given.filter((v) => v.parents.length > 1).map((v) => v.id));
+  const versions = given.map((v) => (v.parents.every((p) => shown.has(p)) ? v : { ...v, parents: v.parents.filter((p) => shown.has(p)) }));
   const byID = new Map(versions.map((v) => [v.id, v]));
   // Where a branch's line starts: what its oldest version comes out of.
   const bases = new Set<string>();
@@ -53,8 +60,9 @@ export function segmentRuns(versions: GraphVersion[], g: BranchGraph, keep: Set<
       const v = byID.get(id);
       if (!v || stays(v)) { flush(); continue; }
       const prev = run[run.length - 1];
-      // (one line, one step: a run is cut where the agent's step changes)
-      if (prev && (prev.parents[0] !== id || (prev.step ?? "") !== (v.step ?? ""))) flush();
+      // (one line, one step: a run is cut where the agent's step changes;
+      // a version whose parents are all hidden goes on from the one below)
+      if (prev && ((prev.parents.length && prev.parents[0] !== id) || (prev.step ?? "") !== (v.step ?? ""))) flush();
       run.push(v);
     }
     flush();
@@ -63,8 +71,9 @@ export function segmentRuns(versions: GraphVersion[], g: BranchGraph, keep: Set<
   return runs.map((run) => {
     const files = run.some((v) => v.files !== undefined) ? run.reduce((n, v) => n + (v.files ?? 0), 0) : undefined;
     const key = run[run.length - 1].id;
+    // (merges counted as they are, their other side shown or not: "dev · 9 merges")
     return { id: "seg:" + key, key, ids: run.map((v) => v.id), branch: run[0].branch, from: run[run.length - 1].time,
-      to: run[0].time, ...(files !== undefined ? { files } : {}), merges: run.filter((v) => v.parents.length > 1).length };
+      to: run[0].time, ...(files !== undefined ? { files } : {}), merges: run.filter((v) => merges.has(v.id)).length };
   });
 }
 
@@ -120,9 +129,12 @@ export function collapse<V extends GraphVersion>(versions: V[], segments: Segmen
   }
   if (!segs.size) return { rows: versions, segs };
   const parentsOf = new Map(versions.filter((v) => into.has(v.id)).map((v) => [v.id, v.parents]));
+  const shown = new Set(versions.map((v) => v.id));
   const pointed = (parents: string[], self = "") => {
     const out: string[] = [];
     for (const p of parents) {
+      // (a parent the view hides isn't where a segment comes out of)
+      if (!shown.has(p)) continue;
       const q = into.get(p)?.id ?? p;
       if (q !== self && !out.includes(q)) out.push(q);
     }
