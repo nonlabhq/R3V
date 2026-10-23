@@ -2009,5 +2009,7 @@
 "Your uncommitted changes are kept, still uncommitted.": "未コミットの変更はそのまま残ります（未コミットのまま）。",
 "AI agents": "AI エージェント",
 "A short guide in the project tells AI agents (Claude Code, Codex and others) that it is versioned with R3V and how to work in it.": "プロジェクト内の短いガイドが、AI エージェント（Claude Code、Codex など）に、このプロジェクトが R3V でバージョン管理されていることと、その中での作業方法を伝えます。",
-"Set up AI agents…": "AI エージェントを設定…"
+"Set up AI agents…": "AI エージェントを設定…",
+"{n} merge": "{n} 件のマージ",
+"{n} merges": "{n} 件のマージ"
 }

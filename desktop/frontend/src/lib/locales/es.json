@@ -2009,5 +2009,7 @@
 "Your uncommitted changes are kept, still uncommitted.": "Tus cambios sin confirmar se conservan, aún sin confirmar.",
 "AI agents": "Agentes de IA",
 "A short guide in the project tells AI agents (Claude Code, Codex and others) that it is versioned with R3V and how to work in it.": "Una guía breve en el proyecto les dice a los agentes de IA (Claude Code, Codex y otros) que se versiona con R3V y cómo trabajar en él.",
-"Set up AI agents…": "Configurar agentes de IA…"
+"Set up AI agents…": "Configurar agentes de IA…",
+"{n} merge": "{n} fusión",
+"{n} merges": "{n} fusiones"
 }

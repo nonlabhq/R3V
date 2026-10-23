@@ -362,6 +362,31 @@ describe("VersionGraph segments", () => {
     expect(JSON.parse(localStorage.getItem("r3v.graph.filter:C:/Song")!).every).toBe(true);
   });
 
+  // An integrating agent merges a lane into dev a version at a time.
+  // dev: d0 from m1, D1 … D10 (each merging l1 … l10); lane: l1 from d0.
+  const rhythm = () => {
+    const at = (n: number) => new Date(Date.UTC(2026, 9, 6, 10, n * 10)).toISOString();
+    const vs = [];
+    for (let k = 10; k >= 1; k--) {
+      vs.push({ ...version(`D${k}`, `Merge lane ${k}`, [k === 1 ? "d0" : `D${k - 1}`, `l${k}`]), branch: "dev", actor: agent, time: at(2 * k + 1) });
+      vs.push({ ...version(`l${k}`, `Step ${k}`, [k === 1 ? "d0" : `l${k - 1}`]), branch: "lane", actor: agent, time: at(2 * k) });
+    }
+    return [...vs, { ...version("d0", "Start dev", ["m1"]), branch: "dev", actor: agent, time: at(1) }, { ...version("m1", "Sketch", []), branch: "main" }];
+  };
+  const rhythmBranches = [{ name: "main", latest: "m1" }, { name: "dev", latest: "D10", kind: "agent" }, { name: "lane", latest: "l10", kind: "agent" }];
+
+  it("folds an integration rhythm into two segments, one edge between them, dev's saying its merges", async () => {
+    show({ versions: rhythm(), branches: rhythmBranches, branch: "dev", head: "D10", selected: "D10", remember: "C:/Song" });
+    expect(segNodes().map((s) => s.getAttribute("aria-label"))).toEqual(["dev · 9 merges · 3h", "lane · 8 versions · 2h"]);
+    expect(dots().map((d) => d.getAttribute("data-id"))).toEqual(["D10", "l10", "l1", "d0", "m1"]);
+    // D10 → dev's segment and l10, l10 → the lane's, dev's segment → d0, l1 and the lane's (one edge), the lane's → l1, l1 → d0, d0 → m1
+    expect(document.querySelectorAll(".canvas svg path[fill='none']")).toHaveLength(9);
+    // the lane opened: dev stays one node, an edge from it to each lane version it merged
+    await fireEvent.click(segNodes()[1]);
+    expect(segNodes().map((s) => s.getAttribute("data-id"))).toEqual(["seg:D1"]);
+    expect(dots()).toHaveLength(13);
+  });
+
   it("passes over a segment with ↑ ↓", async () => {
     const { onselect } = open({ selected: "r10" });
     await fireEvent.keyDown(screen.getByRole("listbox"), { key: "ArrowDown" });

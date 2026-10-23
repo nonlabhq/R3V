@@ -2009,5 +2009,7 @@
 "Your uncommitted changes are kept, still uncommitted.": "你未提交的變更都保留著，仍未提交。",
 "AI agents": "AI 代理",
 "A short guide in the project tells AI agents (Claude Code, Codex and others) that it is versioned with R3V and how to work in it.": "專案裡的一份簡短指引會告訴 AI 代理（Claude Code、Codex 等）：這個專案用 R3V 做版本管理，以及如何在其中工作。",
-"Set up AI agents…": "設定 AI 代理…"
+"Set up AI agents…": "設定 AI 代理…",
+"{n} merge": "{n} 次合併",
+"{n} merges": "{n} 次合併"
 }
