@@ -162,6 +162,41 @@ describe("segments", () => {
     expect(rows).toBe(vs);
   });
 
+  // What the view shows decides: lanes folded away (or out of the range)
+  // make nothing on dev a merge, a branch's start or a cut.
+  function hidden(vs: GraphVersion[], bs: { name: string; latest: string }[], lanes: string[], head = "D10") {
+    const shown = vs.filter((v) => !lanes.includes(v.branch!));
+    const sb = bs.filter((b) => !lanes.includes(b.name));
+    return { shown, segs: segmentRuns(shown, branchGraph(shown, sb, "dev", "main", head), new Set()) };
+  }
+
+  it("folds an integration line whose lanes are all hidden into one segment", () => {
+    // fix starts from D5, the lane is merged ten times: both hidden
+    const { vs, bs } = rhythm(10, {}, [ver("f1", ["D5"], "fix", { time: at(40) })]);
+    const { shown, segs } = hidden(vs, bs, ["lane", "fix"]);
+    expect(segs.map((s) => s.ids)).toEqual([["D9", "D8", "D7", "D6", "D5", "D4", "D3", "D2", "D1"]]);
+    expect(segs[0].merges).toBe(9); // (still merges: "dev · 9 merges")
+    const { rows } = collapse(shown, segs, new Set());
+    expect(rows.map((r) => r.id)).toEqual(["D10", "seg:D1", "d0", "m1"]);
+    // (no edge to what is hidden)
+    expect(rows.find((r) => r.id === "seg:D1")!.parents).toEqual(["d0"]);
+    expect(rows.find((r) => r.id === "D10")!.parents).toEqual(["seg:D1"]);
+    drawable(rows);
+    // the fix shown again: where it starts is its own node, as before
+    expect(hidden(vs, bs, ["lane"]).segs.map((s) => s.ids)).toEqual([["D9", "D8", "D7", "D6"], ["D4", "D3", "D2", "D1"]]);
+  });
+
+  it("goes on past a version whose parents are all hidden", () => {
+    // D5 came straight from the lane's l5 (its only parent), the lane hidden
+    const { vs, bs } = rhythm(10, { D5: { parents: ["l5"] } });
+    expect(hidden(vs, bs, ["lane"]).segs.map((s) => s.ids)).toEqual([["D9", "D8", "D7", "D6", "D5", "D4", "D3", "D2", "D1"]]);
+  });
+
+  it("still splits the integration line at a person's merge, the lanes hidden", () => {
+    const { vs, bs } = rhythm(10, { D5: { actor: null } });
+    expect(hidden(vs, bs, ["lane"]).segs.map((s) => s.ids)).toEqual([["D9", "D8", "D7", "D6"], ["D4", "D3", "D2", "D1"]]);
+  });
+
   it("says how long a segment took, short", () => {
     expect(spanText(at(0), at(2), "en")).toBe("2m");
     expect(spanText(at(0), at(0), "en")).toBe("1m");

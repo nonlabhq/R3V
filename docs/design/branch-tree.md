@@ -156,6 +156,15 @@ Drawn from the tree, the same wherever you are:
   edge points up. Opening the lane keeps dev folded, its edges to each
   version it merged; opening dev shows the lane's versions too, each
   merged between two of dev's.
+- Segments follow what the view shows: they are cut from the versions
+  drawn (after the filter folds branches away and the date range), and a
+  parent the view hides makes nothing a merge, a branch's start or a cut.
+  With the lanes merged into dev hidden, dev's merges are its own line and
+  fold into one node (still "· 18 merges": they are merges); a person's
+  merge, a milestone, a visible branch's start still stay their own.
+  Showing a lane brings its merges and cuts back. Changing the view works
+  the segments out again; which are open is remembered by key, so one
+  whose key changed is closed again, never hiding anything.
 - Only the rows in and near the view are drawn (nodes and lines), and the
   layout is worked out again only when the history or the branches
   change: thousands of versions move as smoothly as ten.
