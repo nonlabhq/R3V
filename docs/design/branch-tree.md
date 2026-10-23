@@ -140,11 +140,22 @@ Drawn from the tree, the same wherever you are:
   versions on one line is one node ("lane/render · 47 versions · 2h"),
   opened by a click and grouped again from the bracket beside it (which
   are open is kept per project on this computer, as the filter is). Never
-  in one: where a branch starts or is merged from, merges, milestones,
-  checked versions, a person's versions, each line's newest and oldest,
-  the version you are on, the one picked and those with parked changes.
-  Where versions say their agent's step, a segment never spans two. The
-  filter's **Every version** turns them off (`graphSegments.ts`).
+  in one: where a new branch's line starts from, merges made by a person,
+  milestones, checked versions, a person's versions, each line's newest
+  and oldest, the version you are on, the one picked and those with parked
+  changes. Where versions say their agent's step, a segment never spans
+  two. The filter's **Every version** turns them off (`graphSegments.ts`).
+- Agents integrating: a lane commits a version or two, an integrating
+  agent merges it into dev, again and again. An agent's merges fold, and
+  so do versions merged into another line, so both runs fold: the many
+  merges between two folded runs are one edge between their nodes, and a
+  run of (mostly) merges says so ("dev · 18 merges · 3h"). A segment is
+  drawn at its newest version's row, so a run is cut where something made
+  from it on another line would be drawn below that (the lane went on
+  after dev's last merge of it, a person's merge, dev's run opened): no
+  edge points up. Opening the lane keeps dev folded, its edges to each
+  version it merged; opening dev shows the lane's versions too, each
+  merged between two of dev's.
 - Only the rows in and near the view are drawn (nodes and lines), and the
   layout is worked out again only when the history or the branches
   change: thousands of versions move as smoothly as ten.

@@ -36,17 +36,21 @@ describe("segments", () => {
     expect(runs(history({ r4: { check: "pass" } })).map((s) => s.ids)).toEqual([["r7", "r6", "r5"]]);
     expect(runs(history(), ["r5"]).map((s) => s.ids)).toEqual([["r4", "r3", "r2"]]);
     expect(runs(history(), ["r4", "r6"])).toEqual([]); // (runs of two or one stay as they are)
-    // r6 merges main's m1 in: a merge, its own node.
-    expect(runs(history({ r6: { parents: ["r5", "m1"] } })).map((s) => s.ids)).toEqual([["r5", "r4", "r3", "r2"]]);
+    // r6 merges main's m1 in: a person's merge is its own node; an agent's
+    // folds (it used to stay too, which kept integrating agents' runs short).
+    expect(runs(history({ r6: { parents: ["r5", "m1"], actor: null } })).map((s) => s.ids)).toEqual([["r5", "r4", "r3", "r2"]]);
+    const [merging] = runs(history({ r6: { parents: ["r5", "m1"] } }));
+    expect(merging).toMatchObject({ ids: ["r7", "r6", "r5", "r4", "r3", "r2"], merges: 1 });
   });
 
-  it("keeps where another branch starts, and a version merged into another line", () => {
-    // idea: i1 from r4; m2 merges r6 into main.
+  it("keeps where another branch starts; a version merged into another line folds", () => {
+    // idea: i1 from r4; m2 merges r6 into main. (r6 used to stay too, as a
+    // version merged out: now only where a branch starts does.)
     const vs = [ver("i1", ["r4"], "idea", { time: at(30) }), ...history().map((v) => (v.id === "m2" ? { ...v, parents: ["m1", "r6"] } : v))];
     const got = runs(vs, [], [...branches, { name: "idea", latest: "i1" }]);
-    expect(got).toEqual([]); // (r7, r5, then r3 and r2: none three long)
+    expect(got.map((s) => s.ids)).toEqual([["r7", "r6", "r5"]]); // (r3 and r2: two)
     expect(runs(vs.map((v) => (v.id === "i1" ? { ...v, parents: ["m1"] } : v)), [], [...branches, { name: "idea", latest: "i1" }])
-      .map((s) => s.ids)).toEqual([["r5", "r4", "r3", "r2"]]);
+      .map((s) => s.ids)).toEqual([["r7", "r6", "r5", "r4", "r3", "r2"]]);
   });
 
   it("cuts at the agent's steps, one segment per step", () => {
@@ -72,6 +76,90 @@ describe("segments", () => {
     expect(g.chainOf.get("seg:r2")!.name).toBe("lane/render");
     // opened: every version again, as it was given
     expect(collapse(vs, segs, new Set(["r2"])).rows).toBe(vs);
+  });
+
+  // The integration rhythm: an agent's lane commits a version, the
+  // integrating agent merges it into dev, ten times over.
+  // main: m1; dev: d0 from m1, then D1 … D10; lane: l1 from d0, then l2 … l10.
+  function rhythm(n = 10, over: Record<string, Partial<GraphVersion>> = {}, more: GraphVersion[] = []) {
+    const vs: GraphVersion[] = [ver("m1", [], "main", { actor: null }), ver("d0", ["m1"], "dev", { time: at(1) })];
+    for (let k = 1; k <= n; k++) {
+      vs.push(ver(`l${k}`, [k === 1 ? "d0" : `l${k - 1}`], "lane", { time: at(2 * k), ...over[`l${k}`] }));
+      vs.push(ver(`D${k}`, [k === 1 ? "d0" : `D${k - 1}`, `l${k}`], "dev", { time: at(2 * k + 1), ...over[`D${k}`] }));
+    }
+    vs.push(...more);
+    vs.sort((a, b) => b.time.localeCompare(a.time));
+    const bs = [{ name: "main", latest: "m1" }, { name: "dev", latest: `D${n}` },
+      { name: "lane", latest: [...vs].find((v) => v.branch === "lane")!.id },
+      ...more.filter((v) => v.branch !== "lane").map((v) => ({ name: v.branch!, latest: v.id }))];
+    return { vs, bs, g: branchGraph(vs, bs, "dev", "main", `D${n}`) };
+  }
+  // A graph to draw: every parent a row further down.
+  function drawable(rows: { id: string; parents: string[] }[]) {
+    const row = new Map(rows.map((r, i) => [r.id, i]));
+    for (const r of rows) for (const p of r.parents) expect(row.get(p)!, `${r.id} → ${p}`).toBeGreaterThan(row.get(r.id)!);
+  }
+
+  it("folds an integration rhythm into two segments, one edge between them", () => {
+    const { vs, bs, g } = rhythm();
+    const segs = segmentRuns(vs, g, new Set());
+    expect(segs.map((s) => s.ids)).toEqual([["D9", "D8", "D7", "D6", "D5", "D4", "D3", "D2", "D1"],
+      ["l9", "l8", "l7", "l6", "l5", "l4", "l3", "l2"]]);
+    expect(segs.map((s) => s.merges)).toEqual([9, 0]);
+    const { rows } = collapse(vs, segs, new Set());
+    expect(rows.map((r) => r.id)).toEqual(["D10", "l10", "seg:D1", "seg:l2", "l1", "d0", "m1"]);
+    drawable(rows);
+    const parents = new Map(rows.map((r) => [r.id, r.parents]));
+    // dev's segment: its line, the lane's oldest (D1 merged it; its own node) and the lane's segment, once
+    expect(parents.get("seg:D1")).toEqual(["d0", "l1", "seg:l2"]);
+    expect(parents.get("D10")).toEqual(["seg:D1", "l10"]);
+    expect(parents.get("seg:l2")).toEqual(["l1"]);
+    const laid = branchGraph(rows, bs, "dev", "main", "D10");
+    expect(laid.edges.filter((e) => e.from === "seg:D1" && e.to === "seg:l2")).toEqual([{ from: "seg:D1", to: "seg:l2", kind: "merge" }]);
+    expect(laid.chainOf.get("seg:D1")!.name).toBe("dev");
+    expect(laid.chainOf.get("seg:l2")!.name).toBe("lane");
+  });
+
+  it("splits the integration run at a person's merge", () => {
+    const { vs, g } = rhythm(10, { D5: { actor: null } });
+    const segs = segmentRuns(vs, g, new Set());
+    expect(segs.filter((s) => s.branch === "dev").map((s) => s.ids)).toEqual([["D9", "D8", "D7", "D6"], ["D4", "D3", "D2", "D1"]]);
+    // (the lane is cut where it's merged above a segment of dev's: l5, merged by the person, between)
+    expect(segs.filter((s) => s.branch === "lane").map((s) => s.ids)).toEqual([["l9", "l8", "l7", "l6"], ["l4", "l3", "l2"]]);
+    drawable(collapse(vs, segs, new Set()).rows);
+  });
+
+  it("keeps where a new branch starts in the integration run", () => {
+    const { vs, g } = rhythm(10, {}, [ver("f1", ["D5"], "fix", { time: at(40) })]);
+    const segs = segmentRuns(vs, g, new Set());
+    expect(segs.filter((s) => s.branch === "dev").map((s) => s.ids)).toEqual([["D9", "D8", "D7", "D6"], ["D4", "D3", "D2", "D1"]]);
+    drawable(collapse(vs, segs, new Set()).rows);
+  });
+
+  it("cuts a lane that went on after its last merge, so no edge points up", () => {
+    // The lane goes on to l15 after dev's last merge of it (D9, dev's newest).
+    const { vs, g } = rhythm(9, {}, Array.from({ length: 6 }, (_, i) => ver(`l${10 + i}`, [`l${9 + i}`], "lane", { time: at(30 + i) })));
+    const segs = segmentRuns(vs, g, new Set());
+    // (l9, merged by D9 above dev's segment, its own node between the lane's two)
+    expect(segs.map((s) => s.ids)).toEqual([["l14", "l13", "l12", "l11", "l10"], ["l8", "l7", "l6", "l5", "l4", "l3", "l2"],
+      ["D8", "D7", "D6", "D5", "D4", "D3", "D2", "D1"]]);
+    drawable(collapse(vs, segs, new Set()).rows);
+  });
+
+  it("opens either side of the integration rhythm", () => {
+    const { vs, g } = rhythm();
+    // The lane opened: dev stays folded, an edge from it to each lane version it merged.
+    let segs = segmentRuns(vs, g, new Set(), undefined, new Set(["l2"]));
+    let { rows } = collapse(vs, segs, new Set(["l2"]));
+    expect(rows.map((r) => r.id)).toEqual(["D10", "l10", "seg:D1", "l9", "l8", "l7", "l6", "l5", "l4", "l3", "l2", "l1", "d0", "m1"]);
+    expect(rows.find((r) => r.id === "seg:D1")!.parents).toEqual(["d0", "l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "l9"]);
+    drawable(rows);
+    // dev opened: each merge is drawn at its own row, between the lane's
+    // versions, so the lane (merged version by version) can't fold.
+    segs = segmentRuns(vs, g, new Set(), undefined, new Set(["D1"]));
+    expect(segs.map((s) => s.key)).toEqual(["D1"]);
+    ({ rows } = collapse(vs, segs, new Set(["D1"])));
+    expect(rows).toBe(vs);
   });
 
   it("says how long a segment took, short", () => {
