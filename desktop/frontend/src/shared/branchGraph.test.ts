@@ -105,4 +105,18 @@ describe("branch graph", () => {
       [{ name: "main", latest: "a" }], "main", "main", "a");
     expect(loop.chainOf.size).toBe(3);
   });
+  it("takes turns in a column or two for branches each made from where the last one ended", () => {
+    // w1..w4 each start at the last one's end, each merged into dev, all
+    // archived since (dev doesn't list them): not a step further out each.
+    const g3 = branchGraph([
+      { id: "d5", parents: ["d4", "w4b"], branch: "dev" }, { id: "w4b", parents: ["w4a"], branch: "w4" }, { id: "w4a", parents: ["w3b"], branch: "w4" },
+      { id: "d4", parents: ["d3", "w3b"], branch: "dev" }, { id: "w3b", parents: ["w3a"], branch: "w3" }, { id: "w3a", parents: ["w2b"], branch: "w3" },
+      { id: "d3", parents: ["d2", "w2b"], branch: "dev" }, { id: "w2b", parents: ["w2a"], branch: "w2" }, { id: "w2a", parents: ["w1b"], branch: "w2" },
+      { id: "d2", parents: ["d1", "w1b"], branch: "dev" }, { id: "w1b", parents: ["w1a"], branch: "w1" }, { id: "w1a", parents: ["d1"], branch: "w1" },
+      { id: "d1", parents: [], branch: "dev" },
+    ], [{ name: "dev", latest: "d5" }], "dev", "dev");
+    expect(["w1a", "w2a", "w3a", "w4a"].map((id) => g3.chainOf.get(id)!.col)).toEqual([1, 2, 1, 2]);
+    // (gone, a line keeps the branch its versions say: its name and colour come from that)
+    expect(g3.chainOf.get("w3a")).toMatchObject({ name: "", key: "w3" });
+  });
 });
