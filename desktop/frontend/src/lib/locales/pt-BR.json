@@ -1606,6 +1606,7 @@
 "Made by {tool}": "Feito por {tool}",
 "An agent's branch": "Branch de um agente",
 "Archived branch": "Branch arquivado",
+"Branches put away; their merges stay": "Branches guardados; seus merges ficam",
 "Your changes: agents leave it alone until you commit": "Suas alterações: os agentes não mexem nele até você fazer o commit",
 "{name} holds {file}. Breaking the lock lets you and other agents change it; what {name} changed there may then need your decisions when its branch is merged.": "{name} bloqueou {file}. Ao forçar o desbloqueio, você e outros agentes poderão alterá-lo; o que {name} mudou nele pode precisar das suas decisões quando o branch dele for mesclado.",
 "Hide agents' branches": "Ocultar os branches dos agentes",
