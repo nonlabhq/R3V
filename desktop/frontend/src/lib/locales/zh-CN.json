@@ -1606,6 +1606,7 @@
 "Made by {tool}": "由 {tool} 完成",
 "An agent's branch": "AI 智能体的分支",
 "Archived branch": "已封存的分支",
+"Branches put away; their merges stay": "已封存的分支；它们的合并仍会保留",
 "Your changes: agents leave it alone until you commit": "你的更改：在你提交之前，智能体不会碰它",
 "{name} holds {file}. Breaking the lock lets you and other agents change it; what {name} changed there may then need your decisions when its branch is merged.": "{file} 由 {name} 锁定中。强制解除后，你和其他智能体都能修改它；{name} 在里面改的内容，到合并它的分支时可能需要你来决定。",
 "Hide agents' branches": "隐藏智能体的分支",

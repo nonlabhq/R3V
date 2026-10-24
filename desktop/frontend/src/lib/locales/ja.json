@@ -1606,6 +1606,7 @@
 "Made by {tool}": "{tool} が作成",
 "An agent's branch": "エージェントのブランチ",
 "Archived branch": "アーカイブしたブランチ",
+"Branches put away; their merges stay": "アーカイブしたブランチ（マージはそのまま残ります）",
 "Your changes: agents leave it alone until you commit": "あなたの変更：コミットするまでエージェントは触れません",
 "{name} holds {file}. Breaking the lock lets you and other agents change it; what {name} changed there may then need your decisions when its branch is merged.": "{file} は {name} がロックしています。強制解除するとあなたや他のエージェントが変更できるようになり、{name} がそこで変えた内容は、そのブランチをマージするときにあなたの判断が必要になるかもしれません。",
 "Hide agents' branches": "エージェントのブランチを隠す",

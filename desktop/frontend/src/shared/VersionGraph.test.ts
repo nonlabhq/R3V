@@ -96,6 +96,12 @@ describe("VersionGraph", () => {
     const hist = [{ ...version("m3", "Mix", ["m2", "i2"]), branch: "main" }, { ...version("i2", "Verse", ["i1"]), branch: "idea" },
       { ...version("i1", "Hook", ["m1"]), branch: "idea" }, { ...version("m2", "Bass", ["m1"]), branch: "main" }, { ...version("m1", "Sketch", []), branch: "main" }];
     const { onselect } = show({ versions: hist, onsettings: vi.fn(), archived: [{ name: "idea", latest: "", label: "Chorus idea" }] });
+    // (hidden at first: its versions with them, main's merge of them stays)
+    expect(screen.queryByText("Chorus idea")).toBeNull();
+    expect(screen.queryByRole("option", { name: /Verse/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Graph filters/ }).getAttribute("title")).toBe("Graph filters: 1 branch hidden");
+    await fireEvent.click(screen.getByRole("button", { name: /Graph filters/ }));
+    await fireEvent.click(screen.getByRole("switch", { name: /Archived branches/ }));
     const label = screen.getByText("Chorus idea").closest(".label")!;
     expect(label.classList.contains("gone")).toBe(true);
     expect(label.querySelector("[title='Archived branch']")).toBeTruthy();

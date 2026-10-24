@@ -23,9 +23,9 @@
   // above the version you're on. Picking one shows it on the right; ↑ ↓ move.
   // The view moves: drag to pan, scroll to go up and down, Ctrl+scroll to
   // zoom, double-click the background to put it back. The filter at the
-  // top right (kept on this computer) hides branches merged into main and
-  // agents' branches (never the one you're on), versions out of a date
-  // range, and dims those not by the authors picked. An agent's version has
+  // top right (kept on this computer) hides branches merged into main,
+  // archived ones and agents' branches (never the one you're on), versions
+  // out of a date range, and dims those not by the authors picked. An agent's version has
   // a spark on its dot. A run of an agent's versions is one node, opened
   // by a click (graphSegments.ts; the filter's Every version shows them
   // all). Only the rows in and near the view are drawn, so a history of
@@ -62,8 +62,8 @@
   // you're on, main and the version you're on always show.
   type Range = "all" | "7" | "30" | "90" | "custom";
   // every: each version its own node (no segments).
-  type Filter = { merged: boolean; agents: boolean; range: Range; from: string; to: string; authors: string[]; every: boolean };
-  const DEFAULT: Filter = { merged: false, agents: true, range: "all", from: "", to: "", authors: [], every: false };
+  type Filter = { merged: boolean; agents: boolean; archived: boolean; range: Range; from: string; to: string; authors: string[]; every: boolean };
+  const DEFAULT: Filter = { merged: false, agents: true, archived: false, range: "all", from: "", to: "", authors: [], every: false };
   const filterKey = $derived(`r3v.graph.filter:${remember}`);
   let filter = $state<Filter>({ ...DEFAULT });
   $effect(() => {
@@ -81,7 +81,7 @@
     filter = { ...filter, ...f };
     try { if (remember) localStorage.setItem(filterKey, JSON.stringify(filter)); } catch { /* (not kept) */ }
   }
-  const filtering = $derived(!filter.merged || !filter.agents || filter.range !== "all" || filter.authors.length > 0);
+  const filtering = $derived(!filter.merged || !filter.agents || !filter.archived || filter.range !== "all" || filter.authors.length > 0);
   let filterOpen = $state(false);
   let authorsOpen = $state(false);
   let filterBox = $state<HTMLElement>();
@@ -108,7 +108,16 @@
     : filter.range === "all" ? -Infinity : Date.now() - Number(filter.range) * 86400_000);
   let until = $derived(filter.range === "custom" && filter.to ? Date.parse(filter.to + "T23:59:59.999") : Infinity);
   const inRange = (v: V) => { const at = Date.parse(v.time); return !(at < since || at > until); };
-  let versions = $derived(allVersions.filter((v) => v.id === head || (!(v.branch && folded.has(v.branch)) && inRange(v))));
+  // Archived branches (any no branch has any more: put away, or deleted):
+  // hidden until shown from the filter (merged, their versions stay in the
+  // merges); the one you are on, never.
+  let gone = $derived.by(() => {
+    if (filter.archived) return new Set<string>();
+    const live = new Set(allBranches.map((b) => b.name));
+    return new Set(allVersions.map((v) => v.branch).filter((k) => k && !live.has(k) && k !== branch));
+  });
+  let versions = $derived(allVersions.filter((v) => v.id === head
+    || (!(v.branch && (folded.has(v.branch) || gone.has(v.branch))) && inRange(v))));
   let branches = $derived(folded.size ? allBranches.filter((b) => !folded.has(b.name)) : allBranches);
   // The authors (by member, else name), the newest first; those picked stand out.
   const whoOf = (v: V) => v.authorId || v.author;
@@ -120,7 +129,7 @@
     if (next.has(id)) next.delete(id); else next.add(id);
     setFilter({ authors: [...next] });
   }
-  let hiddenCount = $derived(folded.size);
+  let hiddenCount = $derived(folded.size + gone.size);
 
   // Segments opened (by their key), kept per project on this computer as
   // the filter is.
@@ -764,6 +773,10 @@
               <input type="checkbox" class="switch" role="switch" checked={filter.agents} onchange={(e) => setFilter({ agents: e.currentTarget.checked })} />
             </label>
             <label class="frow">
+              <span><strong>{t("Archived branches")}</strong><span class="fhint">{t("Branches put away; their merges stay")}</span></span>
+              <input type="checkbox" class="switch" role="switch" checked={filter.archived} onchange={(e) => setFilter({ archived: e.currentTarget.checked })} />
+            </label>
+            <label class="frow">
               <span><strong>{t("Every version")}</strong><span class="fhint">{t("Each of an agent's versions on its own, not grouped")}</span></span>
               <input type="checkbox" class="switch" role="switch" checked={filter.every} onchange={(e) => setFilter({ every: e.currentTarget.checked })} />
             </label>
@@ -805,7 +818,7 @@
             </div>
             {#if filtering}
               <div class="fsep"></div>
-              <button class="fitem freset" onclick={() => { setFilter({ ...DEFAULT, merged: true, every: filter.every }); authorsOpen = false; }}>{t("Show everything")}</button>
+              <button class="fitem freset" onclick={() => { setFilter({ ...DEFAULT, merged: true, archived: true, every: filter.every }); authorsOpen = false; }}>{t("Show everything")}</button>
             {/if}
           </div>
         {/if}
