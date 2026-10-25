@@ -22,8 +22,9 @@
   let sharing = $derived(askShare && team.canShareSetup && !team.memberId);
   let error = $state("");
 
+  let teamId = $derived(team.id);
   $effect(() => {
-    const id = team.id;
+    const id = teamId;
     api.TeamMembers(id).then((ms) => (members = ms ?? [])).catch(() => (members = []));
   });
 

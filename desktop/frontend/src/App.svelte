@@ -723,11 +723,13 @@
   // The team's projects not downloaded here are listed as it last listed
   // them while it's being asked or can't be reached: not to be downloaded.
   let teamLocked = $derived(!overview?.teamChecked || !!overview?.teamError);
+  // (by the project's id: the list read again gives a new entry, which
+  // mustn't put the size back to "working it out")
+  let dlFor = $derived(selectedEntry?.status === "remote" && overview?.currentTeam && !teamLocked ? selectedEntry.id : "");
   $effect(() => {
-    const p = selectedEntry;
-    const team = overview?.currentTeam;
-    if (!p || p.status !== "remote" || !team || teamLocked) return;
-    const id = p.id;
+    const id = dlFor;
+    const team = untrack(() => overview?.currentTeam);
+    if (!id || !team) return;
     dlSize = { id, size: null, error: "" };
     api.ProjectDownloadSize(team, id)
       .then((size) => { if (dlSize?.id === id) dlSize = { id, size, error: "" }; })

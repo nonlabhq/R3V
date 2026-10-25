@@ -194,6 +194,16 @@ describe("ProjectHeader", () => {
     expect(main().textContent).toBe("Open in…");
   });
 
+  it("keeps the program's name when the project is read again (no blink to Open in…)", async () => {
+    api.OpenedWith.mockResolvedValue({ id: "cursor", name: "Cursor" });
+    const { rerender } = render(ProjectHeader, { st: code });
+    await waitFor(() => expect(main().textContent).toContain("Open in Cursor"));
+    // (each reload gives a new state for the same folder)
+    await rerender({ st: { ...code } });
+    expect(main().textContent).toContain("Open in Cursor");
+    expect(api.OpenedWith).toHaveBeenCalledTimes(1);
+  });
+
   it("opens the folder with a program chosen, which then stays in the menu", async () => {
     const mine = { id: "D:/Apps/My Editor.exe", name: "My Editor", path: "D:/Apps/My Editor.exe", chosen: true };
     api.ChooseProgram.mockResolvedValue(mine);

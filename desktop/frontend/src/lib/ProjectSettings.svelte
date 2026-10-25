@@ -63,26 +63,28 @@
   }
 
   const here = $derived(p.status === "downloaded");
+  // (by the folder: the list read again gives a new p, not a reason to read these again)
+  const hereRoot = $derived(here ? p.root : "");
   let healthOpen = $state(false); // the project check: Live version, samples, plugins
   let info = $state<ProjectInfo | null>(null);
   $effect(() => {
-    if (!here) return;
-    api.ProjectInfo(p.root).then((i) => (info = i)).catch(() => {});
+    const r = hereRoot;
+    if (r) api.ProjectInfo(r).then((i) => (info = i)).catch(() => {});
   });
 
   // Agents' steps: this computer's choices.
   let steps = $state<StepsInfo | null>(null);
   $effect(() => {
-    if (!here) return;
-    api.Steps(p.root, "").then((s) => (steps = s)).catch(() => {});
+    const r = hereRoot;
+    if (r) api.Steps(r, "").then((s) => (steps = s)).catch(() => {});
   });
   // The guide for AI agents (AGENTS.md): not offered when an Ableton Live
   // project is added, so offered here (Workflow) until it has it.
   let guide = $state<string | null>(null); // api.AgentGuide: "has", "theirs" (their own, without R3V's part), ""
   let guideAsk = $state(false);
   $effect(() => {
-    if (!here) return;
-    api.AgentGuide(p.root).then((g) => (guide = g)).catch(() => {});
+    const r = hereRoot;
+    if (r) api.AgentGuide(r).then((g) => (guide = g)).catch(() => {});
   });
   const guideEntry = $derived(info?.tool === "Ableton Live" && guide !== null && guide !== "has");
   // Claude Code in this folder (not a workspace R3V made) makes steps once

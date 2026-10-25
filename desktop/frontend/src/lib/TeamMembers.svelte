@@ -9,8 +9,10 @@
   let { team }: { team: TeamSummary } = $props();
 
   let members = $state<Member[] | null>(null);
+  // (by its id: the teams read again give a new team, which mustn't blink "Reading…")
+  let teamId = $derived(team.id);
   $effect(() => {
-    const id = team.id;
+    const id = teamId;
     members = null;
     api.TeamMembers(id).then((ms) => { if (team.id === id) members = ms ?? []; }).catch(() => { if (team.id === id) members = []; });
   });
