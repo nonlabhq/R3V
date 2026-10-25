@@ -98,14 +98,17 @@
     }
   }
 
+  // By the team's id: the teams read again (every few seconds, as a hosted
+  // team's people work) give a new team, which mustn't undo what is typed.
+  let teamId = $derived(team.id);
   $effect(() => {
-    const id = team.id;
-    if (team.hosted) return; // R3V-Cloud: no keys or code here
+    const id = teamId;
+    if (untrack(() => team.hosted)) return; // R3V-Cloud: no keys or code here
     api.TeamConnectionSettings(id).then((c) => {
       saved = c as Conn;
       conn = structuredClone($state.snapshot(c)) as Conn;
     }).catch((e) => (connError = errorText(e)));
-    if (team.isStorage) api.TeamConnectionCode(id).then((c) => (code = c)).catch(() => (code = ""));
+    if (untrack(() => team.isStorage)) api.TeamConnectionCode(id).then((c) => (code = c)).catch(() => (code = ""));
   });
 
   // Folded to where it points; opened when the keys need entering again.
@@ -119,10 +122,11 @@
   // The team's icon, colour and picture, for everyone (looks); on
   // a hosted team, its owners and admins change them (as its name).
   let canLook = $state(false);
+  let looksOn = $derived(!!team.looks);
   $effect(() => {
-    const id = team.id;
+    const id = teamId;
     canLook = false;
-    if (team.looks) api.CanSetTeamLook(id).then((v) => { if (team.id === id) canLook = !!v; }).catch(() => {});
+    if (looksOn) api.CanSetTeamLook(id).then((v) => { if (team.id === id) canLook = !!v; }).catch(() => {});
   });
   async function setLook(icon: string, color: string) {
     await api.SetTeamLook(team.id, icon, color);

@@ -37,11 +37,14 @@
   let programsFor = "";
   let last = $state<{ id: string; name: string } | null>(null);
   let lastFor = $state("");
+  // (by the folder: st is a new object at each reload, which mustn't
+  // forget the program and blink the button's label)
+  let root = $derived(st.root);
   $effect(() => {
-    const root = st.root;
+    const r = root;
     last = null;
-    lastFor = root;
-    api.OpenedWith(root).then((l) => { if (lastFor === root) last = l ?? null; }).catch(() => {});
+    lastFor = r;
+    api.OpenedWith(r).then((l) => { if (lastFor === r) last = l ?? null; }).catch(() => {});
   });
   let main = $derived<"tool" | "program" | "menu">(st.openable.length ? "tool" : last ? "program" : "menu");
   let wrap: HTMLElement | undefined = $state();

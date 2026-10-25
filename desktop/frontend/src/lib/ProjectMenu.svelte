@@ -25,10 +25,12 @@
   let menu = $state<HTMLElement>();
   // "Open in" (read as the menu opens).
   let info = $state<ProjectInfo | null>(null);
+  // (by the folder: the list read again gives a new p, which mustn't empty the menu)
+  let infoRoot = $derived(p.status === "downloaded" ? p.root : "");
   $effect(() => {
-    const root = p.root;
+    const root = infoRoot;
     info = null;
-    if (root && p.status === "downloaded") api.ProjectInfo(root).then((i) => { if (p.root === root) info = i; }).catch(() => {});
+    if (root) api.ProjectInfo(root).then((i) => { if (p.root === root) info = i; }).catch(() => {});
   });
   // Opened from the keyboard (or the "…"): the first item takes the focus.
   $effect(() => { if (opener && menu) tick().then(() => items()[0]?.focus()); });

@@ -69,8 +69,9 @@
     st; // read again with the project's state
     loadFiles();
   });
+  let headId = $derived(st.head);
   $effect(() => {
-    const head = st.head;
+    const head = headId;
     if (!head) { last = {}; return; }
     api.LastChanges(root).then((l) => { if (st.head === head) last = l ?? {}; }).catch(() => {});
   });

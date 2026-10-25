@@ -45,9 +45,11 @@
   // No one has backed up the team lately: suggested, until put off for a
   // week (asked again when the team settings close: one may be set up).
   let remindBackup = $state(false);
+  // (R3V Cloud keeps its teams' data itself: no reminder there; by the
+  // team's id, so the teams read again don't blink it)
+  let backupFor = $derived(part === "notices" && current?.memberId && current.isStorage && !current.hosted ? current.id : "");
   $effect(() => {
-    // (R3V Cloud keeps its teams' data itself: no reminder there)
-    const id = part === "notices" && current?.memberId && current.isStorage && !current.hosted ? current.id : "";
+    const id = backupFor;
     remindBackup = false;
     if (id) api.BackupReminder(id).then((r) => { if (current?.id === id) remindBackup = r; }).catch(() => {});
   });
