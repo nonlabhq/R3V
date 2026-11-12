@@ -29,6 +29,7 @@ r3v watch                         # keep running: tell you when someone commits 
 r3v log                           # versions
 r3v log lane-design               # another branch's versions (its key or name)
 r3v log --first-parent            # only the main line: each merge once, "(+N versions)" it brought in
+r3v log --all --json              # the whole project (archived branches too), e.g. to draw it elsewhere
 ```
 
 `watch` never changes your files; the desktop app does the same in the

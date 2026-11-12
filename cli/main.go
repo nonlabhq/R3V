@@ -34,6 +34,8 @@ everyday (run inside a project folder):
   log [BRANCH] [-n N] [--first-parent]   list versions (of your branch, or another branch's);
                                          --first-parent: only the main line, merges with how
                                          many versions each brought in
+  log --all [-n N] [--no-archived]       the whole project: every branch's versions once,
+                                         archived branches too, and how many of each
 
 setup (the first time, in this order):
   login [--service URL]                  sign in to R3V Cloud in the browser (the person does): the

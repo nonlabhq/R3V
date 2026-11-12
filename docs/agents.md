@@ -310,6 +310,15 @@ through first parents: a branch's own versions, each merge once); a merge
 on it has `merged_count`, how many versions it brought in (text: "(+N
 versions)"). With `log BRANCH` too.
 
+`log --all` lists the whole project: every version once (newest first,
+each before its parents), each with `files` (how many files it changed
+against its first parent, when worked out) and `check` (its checks'
+result, when it has any); `branches`, every branch as `branch --json`
+lists them, those archived with `archived: true` (`head`: their latest
+version then); `summary`: `branches`, `archived`, `versions` (all of
+them, `-n N` lists fewer). Archived branches take one more question to
+the team; `--no-archived` leaves them out.
+
 `verify [--repair]` checks the history: `versions` (every version record
 on this computer), `in_history` (of them, this branch's history: what
 `log` lists), `other_versions` (the rest: other branches' or workspaces',
