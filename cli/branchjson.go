@@ -26,6 +26,9 @@ type branchItem struct {
 	// Latest is its latest version (none: not on this computer, or no
 	// versions yet).
 	Latest *versionJSON `json:"latest,omitempty"`
+	// Archived: put away (log --all): its versions stay, Head its latest
+	// one then.
+	Archived bool `json:"archived,omitempty"`
 }
 
 func branchItems(branches []project.BranchInfo, recs map[string]remote.BranchRecord, names map[string]string) []branchItem {

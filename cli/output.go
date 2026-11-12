@@ -437,6 +437,11 @@ type versionJSON struct {
 	WIP bool `json:"wip,omitempty"`
 	// MergedCount: how many versions a merge brought in (log --first-parent).
 	MergedCount int `json:"merged_count,omitempty"`
+	// Files: how many files it changed against its first parent (log
+	// --all; none: not worked out). Check: its checks' result ("pass",
+	// "fail"; none: no results).
+	Files *int   `json:"files,omitempty"`
+	Check string `json:"check,omitempty"`
 }
 
 func versionOf(m *project.Manifest, names map[string]string) versionJSON {

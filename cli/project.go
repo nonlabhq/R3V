@@ -566,13 +566,24 @@ func cmdLog(args []string) error {
 	fs := flag.NewFlagSet("log", flag.ContinueOnError)
 	limit := fs.Int("n", 0, "show only the newest N versions")
 	firstParent := fs.Bool("first-parent", false, "only the main line: each merge once, with how many versions it brought in")
+	all := fs.Bool("all", false, "the whole project: every branch's versions, archived ones too, each once")
+	noArchived := fs.Bool("no-archived", false, "with --all: leave out the branches put away")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
 	}
+	if *all && (len(pos) > 0 || *firstParent) {
+		return usageError("usage: r3v log --all [-n N] [--no-archived] (not with a branch or --first-parent)")
+	}
+	if *noArchived && !*all {
+		return usageError("--no-archived goes with --all")
+	}
 	r, err := openRead()
 	if err != nil {
 		return err
+	}
+	if *all {
+		return logAll(r, *limit, !*noArchived)
 	}
 	var log []*project.Manifest
 	if len(pos) > 0 { // a branch (its name may be several words)
@@ -933,4 +944,80 @@ func cmdGC() error {
 	fmt.Printf("%.1f MB kept in the team's storage only, %.1f MB of leftovers removed\n",
 		float64(pruned)/(1<<20), float64(freed)/(1<<20))
 	return nil
+}
+
+// logAll is r3v log --all: the whole project's history, every version
+// once with what a graph is drawn from (parents, the branch it was made
+// on, files changed, checks), every branch (archived ones marked) and
+// how many of each.
+func logAll(r *project.Repo, limit int, archived bool) error {
+	h, err := r.History(archived)
+	if err != nil {
+		return err
+	}
+	total := len(h.Versions)
+	log := h.Versions
+	if limit > 0 && len(log) > limit {
+		log = log[:limit]
+	}
+	ids := make([]string, len(log))
+	for i, m := range log {
+		ids[i] = m.ID
+	}
+	files := r.ChangeCounts(ids, 0)
+	checked := r.Checked(ids...)
+	tips := map[string][]string{}
+	for _, b := range h.Branches {
+		tips[b.Head] = append(tips[b.Head], b.Name)
+	}
+	names := r.MemberNames()
+	var recs map[string]remote.BranchRecord
+	if r.Config.Remote != nil {
+		recs, _ = r.BranchRecords()
+	}
+	type summary struct {
+		Branches int `json:"branches"`
+		Archived int `json:"archived"`
+		Versions int `json:"versions"` // all of them (-n lists fewer)
+	}
+	out := struct {
+		Versions []versionJSON `json:"versions"` // newest first, each before its parents
+		Branches []branchItem  `json:"branches"`
+		Summary  summary       `json:"summary"`
+	}{Versions: []versionJSON{}, Branches: branchItems(h.Branches, recs, names),
+		Summary: summary{Branches: len(h.Branches), Archived: len(h.Archived), Versions: total}}
+	for _, b := range h.Archived {
+		rec := recs[b.Key]
+		out.Branches = append(out.Branches, branchItem{Key: b.Key, Name: branchLabel(b.Key, rec), Head: b.Head, Archived: true,
+			Kind: rec.Kind, Owner: rec.Owner, OwnerName: names[rec.Owner], Color: rec.Color, Parent: rec.Parent, From: rec.From})
+	}
+	for _, m := range log {
+		v := versionOf(m, names)
+		v.Branches = tips[m.ID]
+		if n, ok := files[m.ID]; ok {
+			v.Files = &n
+		}
+		v.Check = checked[m.ID]
+		out.Versions = append(out.Versions, v)
+	}
+	result("log", out, func() {
+		for i, m := range log {
+			mark := ""
+			if b := out.Versions[i].Branches; len(b) > 0 {
+				mark = "  [" + strings.Join(b, ", ") + "]"
+			}
+			fmt.Printf("%s  %s  %-12s %-14s %s%s\n", short(m.ID), when(m), byLine(out.Versions[i].Author, m), m.Branch, manifest.Title(m.Message), mark)
+		}
+		fmt.Printf("%s · %s · %s\n", plural(len(h.Branches), "branch", "branches"), fmt.Sprintf("%d archived", len(h.Archived)),
+			plural(total, "version", "versions"))
+	})
+	return nil
+}
+
+// plural is "1 branch", "3 branches".
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }
