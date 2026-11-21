@@ -282,7 +282,9 @@ describe("VersionGraph with agents", () => {
 
   it("keeps only the versions in a date range, and dims those not by the authors picked", async () => {
     const old = { ...version("m0", "Old idea", []), branch: "main", time: new Date(Date.now() - 40 * 86400_000).toISOString() };
-    const recent = history.map((v) => (v.id === "m1" ? { ...v, parents: ["m0"] } : v));
+    // (recent: now, whatever day the test runs)
+    const now = new Date().toISOString();
+    const recent = history.map((v) => ({ ...v, time: now, ...(v.id === "m1" ? { parents: ["m0"] } : {}) }));
     show({ versions: [...recent, old], branches, remember: "C:/Song" });
     expect(dots()).toHaveLength(4);
     await fireEvent.click(screen.getByRole("button", { name: "Graph filters" }));

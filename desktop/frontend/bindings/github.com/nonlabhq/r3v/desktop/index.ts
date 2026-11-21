@@ -32,6 +32,8 @@ export {
     DropResult,
     FileVersion,
     FoundProject,
+    GitExportChoice,
+    GitExportInfo,
     HeldLock,
     HunkSide,
     HunkText,

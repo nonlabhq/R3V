@@ -127,6 +127,10 @@ func TestExportGit(t *testing.T) {
 		!strings.Contains(run, "R3V-Agent: claude-code") || !strings.Contains(run, "R3V-Step: s1") {
 		t.Errorf("the run's commit:\n%s", run)
 	}
+	// (a merge's list under its title: the subject is the title alone)
+	if got := gitOut(t, dir, "log", "-1", "--format=%s", "main"); strings.Contains(got, "- ") || got == "" {
+		t.Errorf("the merge's subject: %q", got)
+	}
 	if got := gitOut(t, dir, "log", "-1", "--format=%an <%ae>", "main"); !strings.HasSuffix(got, "@users.r3v.invalid>") {
 		t.Errorf("author: %s", got)
 	}

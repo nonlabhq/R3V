@@ -387,14 +387,16 @@ func (x *gitExport) plan(h *History) error {
 		}
 		holder[id] = c
 	}
-	for id, c := range holder {
-		x.held[c] = append(x.held[c], id)
-	}
-	for c, hs := range x.held {
-		sort.Slice(hs, func(i, j int) bool {
-			return x.byID[hs[i]].Time < x.byID[hs[j]].Time || (x.byID[hs[i]].Time == x.byID[hs[j]].Time && hs[i] < hs[j])
-		})
-		x.held[c] = append(hs, c)
+	// A run is one line: down from its top through first parents (times
+	// can be the same second), oldest first.
+	for _, m := range x.order {
+		var run []string
+		for id := m.Parents; len(id) > 0 && holder[id[0]] == m.ID; id = x.byID[id[0]].Parents {
+			run = append([]string{id[0]}, run...)
+		}
+		if len(run) > 0 {
+			x.held[m.ID] = append(run, m.ID)
+		}
 	}
 	// A run at its branch's end, of a step still going on (its newest
 	// version recent): written once the step is over.
@@ -534,7 +536,8 @@ func (x *gitExport) mark() int {
 }
 
 func (x *gitExport) stream(w *bufio.Writer) error {
-	for _, m := range x.order {
+	for i, m := range x.order {
+		x.r.report(StageGit, i, len(x.order))
 		if err := x.commit(w, m); err != nil {
 			return err
 		}
@@ -778,7 +781,13 @@ func (x *gitExport) message(vs []string, left []string) string {
 	m := x.byID[vs[len(vs)-1]]
 	var b strings.Builder
 	if len(vs) == 1 {
-		b.WriteString(strings.TrimSpace(m.Message))
+		// (Git's subject is the first paragraph: a blank line after the
+		// title, where a merge's list comes right under it)
+		title, rest, _ := strings.Cut(strings.TrimSpace(m.Message), "\n")
+		b.WriteString(strings.TrimSpace(title))
+		if rest = strings.TrimSpace(rest); rest != "" {
+			b.WriteString("\n\n" + rest)
+		}
 		if b.Len() == 0 {
 			b.WriteString("(no description)")
 		}
@@ -1155,4 +1164,19 @@ func gitAttrPattern(p string) string {
 		}
 	}
 	return b.String()
+}
+
+// GitExported reads the options the Git repository in dir was exported
+// with, and the project it was exported from (an error: not an export's).
+func GitExported(dir string) (GitExportOptions, string, error) {
+	data, err := os.ReadFile(filepath.Join(dir, ".git", gitRecordFile))
+	if err != nil {
+		return GitExportOptions{}, "", err
+	}
+	var rec gitRecord
+	if err := json.Unmarshal(data, &rec); err != nil {
+		return GitExportOptions{}, "", err
+	}
+	return GitExportOptions{Full: rec.Full, Archived: rec.Archived, Branches: rec.Branches, Large: rec.Large, LargeAt: rec.LargeAt},
+		rec.Project, nil
 }

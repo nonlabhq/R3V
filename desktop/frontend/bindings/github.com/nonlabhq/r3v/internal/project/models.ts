@@ -6,6 +6,111 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
+ * GitExportResult is what an export did.
+ */
+export class GitExportResult {
+    "folder": string;
+
+    /**
+     * the folder was made now
+     */
+    "first": boolean;
+
+    /**
+     * written now
+     */
+    "commits": number;
+
+    /**
+     * the versions they hold
+     */
+    "versions": number;
+
+    /**
+     * versions of steps still going on: written once those are over
+     */
+    "waiting": number;
+
+    /**
+     * branches (and archived ones) pointed at
+     */
+    "branches": number;
+
+    /**
+     * milestones written now
+     */
+    "tags": number;
+
+    /**
+     * files put in Git LFS now
+     */
+    "in_lfs": number;
+
+    /**
+     * large files left out now
+     */
+    "left_out": number;
+
+    /**
+     * content written now (each file once)
+     */
+    "bytes": number;
+
+    /**
+     * Downloaded: content that wasn't on this computer, got from the team
+     * for it.
+     */
+    "downloaded": number;
+
+    /** Creates a new GitExportResult instance. */
+    constructor($$source: Partial<GitExportResult> = {}) {
+        if (!("folder" in $$source)) {
+            this["folder"] = "";
+        }
+        if (!("first" in $$source)) {
+            this["first"] = false;
+        }
+        if (!("commits" in $$source)) {
+            this["commits"] = 0;
+        }
+        if (!("versions" in $$source)) {
+            this["versions"] = 0;
+        }
+        if (!("waiting" in $$source)) {
+            this["waiting"] = 0;
+        }
+        if (!("branches" in $$source)) {
+            this["branches"] = 0;
+        }
+        if (!("tags" in $$source)) {
+            this["tags"] = 0;
+        }
+        if (!("in_lfs" in $$source)) {
+            this["in_lfs"] = 0;
+        }
+        if (!("left_out" in $$source)) {
+            this["left_out"] = 0;
+        }
+        if (!("bytes" in $$source)) {
+            this["bytes"] = 0;
+        }
+        if (!("downloaded" in $$source)) {
+            this["downloaded"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new GitExportResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): GitExportResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new GitExportResult($$parsedSource as Partial<GitExportResult>);
+    }
+}
+
+/**
  * Result is one check's latest result for a version.
  */
 export class Result {
