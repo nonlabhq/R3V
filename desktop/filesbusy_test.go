@@ -64,14 +64,16 @@ func TestFilesReadBehindAWaitingStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer release()
-	waiting := make(chan struct{})
+	waiting, done := make(chan struct{}), make(chan struct{})
 	go func() {
+		defer close(done)
 		close(waiting)
 		if _, unlock, err := a.open(root); err == nil { // (waits for the other program)
 			unlock()
 		}
 	}()
+	// (the step finished before the test ends: its folder is removed after)
+	defer func() { release(); <-done }()
 	<-waiting
 	time.Sleep(100 * time.Millisecond) // (it has the app's turn now)
 
