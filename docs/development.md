@@ -257,6 +257,7 @@ Versions and branches:
 - [branches.md](design/branches.md) — branch names, colours, deletes and milestones
 - [parking.md](design/parking.md) — changes kept when you switch
 - [take-back.md](design/take-back.md) — Undo commit
+- [git-export.md](design/git-export.md) — a project's history as a Git repository (planned)
 
 Teams:
 
