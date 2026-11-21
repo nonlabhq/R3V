@@ -1,6 +1,6 @@
 # Exporting a project as a Git repository
 
-Status: agreed (2026-11-21), not built yet; Nightly first.
+Status: agreed (2026-11-21); built in the Nightly build (`r3v export-git`), the app's part to come.
 
 A project's history written as a Git repository: its versions as commits,
 its branches as Git branches, its milestones as tags. For two uses with one
@@ -19,7 +19,7 @@ Git back into R3V (commits coming back as versions) is not part of this.
 
 ```
 r3v export-git <folder> [--full] [--archived] [--branch NAME…]
-               [--lfs-over SIZE | --no-lfs | --no-large] [--json]
+               [--no-lfs | --no-large] [--large-at SIZE] [--json]
 ```
 
 - `<folder>`: a new folder (made a Git repository), or one this command
@@ -28,10 +28,10 @@ r3v export-git <folder> [--full] [--archived] [--branch NAME…]
 - `--full`: every version a commit of its own (default: tidied, below).
 - `--archived`: archived branches too, under `refs/archive/<key>`.
 - `--branch`: only these branches (and what they come from).
-- Large files: Git LFS by default (below); `--lfs-over SIZE` changes the
-  size, `--no-lfs` writes them into Git, `--no-large` leaves them out.
-- Before it downloads anything: how much (as downloading a project does);
-  `--json` says it in its result.
+- Large files: Git LFS by default (below); `--large-at SIZE` changes the
+  size (50MB), `--no-lfs` writes them into Git, `--no-large` leaves them out.
+- Contents not on this computer are downloaded first, all in one go;
+  the result says how much (`downloaded`).
 
 In the app, later: project Settings → Export → "As a Git repository", the
 same choices.
@@ -51,8 +51,8 @@ same choices.
 | the project's files | what R3V tracks in that version, `.r3v.yaml` included; never `.r3v/` |
 
 Authors: `Name <member-id@users.r3v.invalid>`, the member's id kept so the
-same person is the same author everywhere. A mailmap (`--authors FILE`,
-member id → name and email) gives real addresses when wanted.
+same person is the same author everywhere. Later: a mailmap (`--authors
+FILE`, member id → name and email) for real addresses.
 
 ## Tidied (the default)
 
@@ -82,9 +82,9 @@ Git keeps every version of every file in every clone: textures, sounds,
 `.blend` and engine assets make a repository too big to clone, and GitHub
 refuses files over 100 MB.
 
-- **Default: Git LFS** for files of 50 MB or more, and for the kinds R3V
-  knows as binary (images, audio, video, 3D models, archives, the tools'
-  own binary formats): a pointer in Git, the file in `.git/lfs/objects`,
+- **Default: Git LFS** for files of 50 MB or more, and for binary files
+  (as Git tells them: a zero byte in their first 8000): a pointer in Git,
+  the file in `.git/lfs/objects`,
   pushed with `git lfs push` to an LFS server (GitHub's, or any). A
   `.gitattributes` says which.
 - `--no-lfs`: everything in Git (small projects, or a Git server without
@@ -99,7 +99,9 @@ refuses files over 100 MB.
   installed (said plainly when it isn't); `git lfs` only for LFS pushes.
 - **The same history, the same commits:** times, authors, messages and
   trees fixed by the versions, so the same history exported twice gives the
-  same commit ids, on any computer.
+  same commit ids, on any computer. (Tidied, which steps are over depends
+  on when it runs: two exports at different times may wait for different
+  runs; each folder's own commits never change.)
 - **Going on:** `.git/r3v-export.json` keeps what was written (version →
   commit, the options used). A run with other options than the folder was
   made with is refused (the commits would differ): a new folder for them.
@@ -114,7 +116,8 @@ storage are only read.
 | Stopped | Then | Next run |
 |---|---|---|
 | downloading | some files here | goes on, nothing fetched twice |
-| writing commits | fast-import's own checkpoint; refs not moved yet, or moved to the last commit written | goes on from `r3v-export.json`; a commit written but not recorded is found by its `R3V-Version` trailer |
+| writing commits | fast-import moves no ref before the end: none moved | writes them again (the same commits; Git keeps each once) |
+| commits written, `r3v-export.json` not | the refs moved | a folder with commits and no record is refused (export to a new one); a record older than the commits: the versions not in it written again, the same commits |
 | moving the refs | some branches at their new commits | moves the rest |
 
 The five checks of development.md: the team's data whole (only read), the
@@ -139,6 +142,13 @@ no team feature.
 - Stopped at each row of the table above, then run again: the same result
   as one run.
 - `git fsck` clean on every result.
+
+## Built
+
+`internal/project/gitexport.go` (`ExportGit`), `cli/gitexport.go`;
+on in Nightly (`gitexport_nightly.go`), Stable's tests show it's off. Checks
+go in as notes saying `R3V checks: pass|fail` (the results' names and notes:
+later). The app's Export: next.
 
 ## Open
 

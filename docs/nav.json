@@ -73,6 +73,7 @@
     "docs/design/agent-identity.md",
     "docs/design/agent-workspaces.md",
     "docs/design/backup.md",
+    "docs/design/git-export.md",
     "docs/design/locks.md",
     "docs/design/moving.md",
     "docs/design/parking.md",

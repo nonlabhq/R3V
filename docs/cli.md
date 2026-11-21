@@ -395,6 +395,24 @@ changed again it asks as a merge does: `keep` keeps it as it is now,
 `undo` puts it back as before the merge. It refuses with uncommitted
 changes.
 
+## A project as a Git repository (Nightly)
+
+```
+r3v export-git <folder> [--full] [--archived] [--branch NAME…] [--no-lfs | --no-large] [--large-at SIZE]
+```
+
+The history written as a Git repository: versions as commits (merges as
+merge commits), branches as branches, milestones as tags; `R3V-Version`,
+`R3V-Agent` and the like in each commit's message. Run again on the same
+folder, it adds what is new and never changes what it wrote, so it can
+mirror a project to GitHub (`git push`, no force). An agent's versions in
+one step are one commit (`--full`: one each); a step still going on waits
+for the next run. Large (50 MB or more) and binary files go in Git LFS
+(`git lfs push --all <remote>` sends them); `--no-lfs` puts them in Git,
+`--no-large` leaves the large ones out. Archived branches with
+`--archived` (`refs/archive/<key>`). Needs git installed. See
+[design/git-export.md](design/git-export.md).
+
 ## Workspaces: several agents on one project
 
 ```
