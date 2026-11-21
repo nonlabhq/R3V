@@ -2046,5 +2046,6 @@
 "Install Git (git-scm.com) first: R3V writes the repository with it.": "先に Git（git-scm.com）をインストールしてください。R3V は Git でリポジトリを書き込みます。",
 "Last exported {when} to {folder}. Again adds what's new.": "前回 {when} に {folder} へエクスポート。再エクスポートで新しい分を追加します。",
 "The whole history as commits, branches and tags, e.g. to put it on GitHub.": "履歴全体をコミット・ブランチ・タグとして書き出します（GitHub に置くなど）。",
-"Export again": "再エクスポート"
+"Export again": "再エクスポート",
+"Only one branch's line, each merge one commit:": "1 本のブランチの主線のみ（マージごとに 1 コミット）："
 }

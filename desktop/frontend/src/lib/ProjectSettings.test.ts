@@ -168,12 +168,16 @@ describe("ProjectSettings: Export", () => {
     expect((within(dialog).getByRole("button", { name: "Export" }) as HTMLButtonElement).disabled).toBe(true); // (no folder yet)
     await fireEvent.click(within(dialog).getByRole("button", { name: "Choose…" }));
     await waitFor(() => expect((within(dialog).getByLabelText("Folder") as HTMLInputElement).value).toBe("D:/Song-git"));
+    // (only one branch's line: no archived branches with it)
+    await fireEvent.click(within(dialog).getByLabelText(/Only one branch's line/));
+    expect(within(dialog).queryByLabelText(/Archived branches too/)).toBeNull();
+    expect((within(dialog).getByRole("combobox", { name: "Branch" }) as HTMLSelectElement).value).toBe("main");
     await fireEvent.click(within(dialog).getByLabelText(/Every version a commit/));
     await fireEvent.click(within(dialog).getByLabelText(/Archived branches too/));
     api.GitExportInfo.mockResolvedValue({ available: true, hasGit: true, folder: "D:/Song-git", time: new Date().toISOString(),
       choice: { full: true, archived: true, large: "lfs", largeAt: 52428800 } });
     await fireEvent.click(within(dialog).getByRole("button", { name: "Export" }));
-    expect(api.ExportGit).toHaveBeenCalledWith("C:/Song", "D:/Song-git", { full: true, archived: true, large: "lfs", largeAt: 52428800 });
+    expect(api.ExportGit).toHaveBeenCalledWith("C:/Song", "D:/Song-git", { full: true, archived: true, line: "", large: "lfs", largeAt: 52428800 });
     expect(await within(dialog).findByText("12 commits and 3 branches written (30 versions).")).toBeTruthy();
     expect(within(dialog).getByText(/2 versions of agents' steps still going on/)).toBeTruthy();
     await fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));

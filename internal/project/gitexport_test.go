@@ -289,3 +289,39 @@ func TestExportGitStoppedBeforeTheRecord(t *testing.T) {
 	}
 	gitOut(t, dir, "fsck", "--strict")
 }
+
+// --line main: only main's line, each merge one commit (one parent), no
+// other branch.
+func TestExportGitLine(t *testing.T) {
+	withGitExport(t)
+	a, ids := exportHistory(t)
+	o := later()
+	o.Line = "main"
+	dir := filepath.Join(t.TempDir(), "line")
+	res, err := a.ExportGit(dir, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Commits != 2 || res.Versions != 2 || res.Branches != 1 || res.Tags != 1 {
+		t.Fatalf("line: %+v", res)
+	}
+	if got := gitOut(t, dir, "for-each-ref", "--format=%(refname)", "refs/heads"); got != "refs/heads/main" {
+		t.Errorf("branches: %q", got)
+	}
+	if got := gitOut(t, dir, "rev-list", "--count", "--merges", "main"); got != "0" {
+		t.Errorf("merge commits: %s", got)
+	}
+	if got := gitOut(t, dir, "log", "-1", "--format=%B", "main"); !strings.Contains(got, "R3V-Version: "+ids["merge"]) {
+		t.Errorf("the merge's commit:\n%s", got)
+	}
+	if got := gitOut(t, dir, "show", "main:notes.txt"); got != "one\nfour" {
+		t.Errorf("notes.txt: %q", got)
+	}
+	if _, err := a.ExportGit(dir, later()); err == nil || !strings.Contains(err.Error(), "--line main") {
+		t.Errorf("other options: %v", err)
+	}
+	o.Line = "nope"
+	if _, err := a.ExportGit(filepath.Join(t.TempDir(), "nope"), o); err == nil {
+		t.Error("a line of no branch")
+	}
+}

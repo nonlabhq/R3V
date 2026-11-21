@@ -1489,6 +1489,11 @@ export class GitExportChoice {
     "archived": boolean;
 
     /**
+     * only this branch's line ("" every branch)
+     */
+    "line": string;
+
+    /**
      * "lfs" (""), "git", "leave"
      */
     "large": string;
@@ -1505,6 +1510,9 @@ export class GitExportChoice {
         }
         if (!("archived" in $$source)) {
             this["archived"] = false;
+        }
+        if (!("line" in $$source)) {
+            this["line"] = "";
         }
         if (!("large" in $$source)) {
             this["large"] = "";

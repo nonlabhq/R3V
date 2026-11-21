@@ -23,6 +23,7 @@ import (
 type GitExportChoice struct {
 	Full     bool   `json:"full"`     // every version a commit
 	Archived bool   `json:"archived"` // archived branches too
+	Line     string `json:"line"`     // only this branch's line ("" every branch)
 	Large    string `json:"large"`    // "lfs" (""), "git", "leave"
 	LargeAt  int64  `json:"largeAt"`  // bytes (0: 50 MB)
 }
@@ -79,7 +80,7 @@ func (a *App) GitExportInfo(root string) (*GitExportInfo, error) {
 	// (a folder moved, deleted, or exported from elsewhere since: none)
 	if o, pid, err := project.GitExported(k.Folder); err == nil && pid == r.Config.ProjectID {
 		info.Folder, info.Time = k.Folder, k.Time
-		info.Choice = &GitExportChoice{Full: o.Full, Archived: o.Archived, Large: o.Large, LargeAt: o.LargeAt}
+		info.Choice = &GitExportChoice{Full: o.Full, Archived: o.Archived, Line: o.Line, Large: o.Large, LargeAt: o.LargeAt}
 	}
 	return info, nil
 }
@@ -95,7 +96,7 @@ func (a *App) ExportGit(root, folder string, c GitExportChoice) (*project.GitExp
 	var done func()
 	r.OnProgress, done = a.progressFor(root)
 	defer done()
-	res, err := r.ExportGit(folder, project.GitExportOptions{Full: c.Full, Archived: c.Archived, Large: c.Large, LargeAt: c.LargeAt})
+	res, err := r.ExportGit(folder, project.GitExportOptions{Full: c.Full, Archived: c.Archived, Line: c.Line, Large: c.Large, LargeAt: c.LargeAt})
 	if err != nil {
 		return nil, err
 	}

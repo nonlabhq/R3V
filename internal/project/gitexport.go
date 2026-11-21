@@ -49,6 +49,7 @@ type GitExportOptions struct {
 	Full     bool     // every version a commit (else an agent's runs in one step are one)
 	Archived bool     // archived branches too (refs/archive/<key>)
 	Branches []string // only these branches' keys (none: all)
+	Line     string   // only this branch's line: its first parents, a merge one commit (none: every branch)
 	Large    string   // LargeLFS (""), LargeInGit, LargeLeave
 	LargeAt  int64    // what is large (0: 50 MB)
 	Now      time.Time
@@ -88,6 +89,7 @@ type gitRecord struct {
 	Full     bool                 `json:"full"`
 	Archived bool                 `json:"archived"`
 	Branches []string             `json:"branches,omitempty"`
+	Line     string               `json:"line,omitempty"`
 	Large    string               `json:"large"`
 	LargeAt  int64                `json:"large_at"`
 	Commits  map[string]string    `json:"commits"` // version -> commit
@@ -152,7 +154,7 @@ func (r *Repo) ExportGit(dir string, o GitExportOptions) (*GitExportResult, erro
 // there; one with other options, of another project, or not an export's,
 // is refused.
 func openGitFolder(git, dir, project string, o GitExportOptions, res *GitExportResult) (*gitRecord, error) {
-	fresh := &gitRecord{Format: 1, Project: project, Full: o.Full, Archived: o.Archived, Branches: o.Branches,
+	fresh := &gitRecord{Format: 1, Project: project, Full: o.Full, Archived: o.Archived, Branches: o.Branches, Line: o.Line,
 		Large: o.Large, LargeAt: o.LargeAt, Commits: map[string]string{}, Held: map[string]string{},
 		Contents: map[string]gitStored{}, Tags: map[string]string{}}
 	entries, err := os.ReadDir(dir)
@@ -190,7 +192,7 @@ func openGitFolder(git, dir, project string, o GitExportOptions, res *GitExportR
 	if rec.Project != project {
 		return nil, fmt.Errorf("%s was exported from another project: pick a new folder", dir)
 	}
-	if rec.Full != o.Full || rec.Archived != o.Archived || rec.Large != o.Large || rec.LargeAt != o.LargeAt ||
+	if rec.Full != o.Full || rec.Archived != o.Archived || rec.Line != o.Line || rec.Large != o.Large || rec.LargeAt != o.LargeAt ||
 		strings.Join(rec.Branches, "\n") != strings.Join(o.Branches, "\n") {
 		return nil, fmt.Errorf("%s was exported with other options (%s): export to a new folder for these", dir, rec.optionsText())
 	}
@@ -215,6 +217,9 @@ func (rec *gitRecord) optionsText() string {
 	}
 	for _, b := range rec.Branches {
 		w = append(w, "--branch "+b)
+	}
+	if rec.Line != "" {
+		w = append(w, "--line "+rec.Line)
 	}
 	switch rec.Large {
 	case LargeInGit:
@@ -270,6 +275,9 @@ func (x *gitExport) plan(h *History) error {
 	versions := h.Versions
 	x.refs = map[string]string{}
 	keep := func(key string) bool {
+		if x.o.Line != "" {
+			return key == x.o.Line
+		}
 		if len(x.o.Branches) == 0 {
 			return true
 		}
@@ -284,7 +292,7 @@ func (x *gitExport) plan(h *History) error {
 		}
 	}
 	for _, b := range h.Archived {
-		if keep(b.Key) && b.Head != "" {
+		if x.o.Line == "" && keep(b.Key) && b.Head != "" {
 			x.refs["refs/archive/"+gitRefName(b.Key)] = b.Head
 			tips = append(tips, b.Head)
 		}
@@ -293,10 +301,13 @@ func (x *gitExport) plan(h *History) error {
 	for _, m := range versions {
 		all[m.ID] = m
 	}
-	// (only what the branches kept lead to)
+	if x.o.Line != "" && len(tips) == 0 {
+		return fmt.Errorf("no branch %q to export the line of", x.o.Line)
+	}
+	// (only what the branches kept lead to; a line: down its first parents)
 	reach := map[string]bool{}
 	stack := append([]string(nil), tips...)
-	if len(x.o.Branches) == 0 {
+	if len(x.o.Branches) == 0 && x.o.Line == "" {
 		for _, m := range versions {
 			stack = append(stack, m.ID)
 		}
@@ -308,11 +319,22 @@ func (x *gitExport) plan(h *History) error {
 			continue
 		}
 		reach[id] = true
-		stack = append(stack, all[id].Parents...)
+		if x.o.Line != "" {
+			stack = append(stack, all[id].Parents[:min(1, len(all[id].Parents))]...)
+		} else {
+			stack = append(stack, all[id].Parents...)
+		}
 	}
 	var kept []*Manifest // newest first
+	merge := map[string]bool{}
 	for _, m := range versions {
 		if reach[m.ID] {
+			merge[m.ID] = len(m.Parents) > 1
+			if x.o.Line != "" && len(m.Parents) > 1 { // (a line: a merge one commit after the one before it)
+				one := *m
+				one.Parents = m.Parents[:1]
+				m = &one
+			}
 			kept = append(kept, m)
 			x.byID[m.ID] = m
 		}
@@ -349,7 +371,7 @@ func (x *gitExport) plan(h *History) error {
 		}
 	}
 	agent := func(m *Manifest) string {
-		if m.Actor == nil || m.Actor.Session == "" || m.Branch == "" || len(m.Parents) > 1 || x.checks[m.ID] == "fail" {
+		if m.Actor == nil || m.Actor.Session == "" || m.Branch == "" || merge[m.ID] || x.checks[m.ID] == "fail" {
 			return ""
 		}
 		return m.Branch + "\n" + m.Actor.Tool + "\n" + m.Actor.Session
@@ -361,7 +383,7 @@ func (x *gitExport) plan(h *History) error {
 			return nil
 		}
 		c := children[m.ID][0]
-		if len(c.Parents) != 1 || agent(c) != agent(m) {
+		if merge[c.ID] || agent(c) != agent(m) {
 			return nil
 		}
 		return c
@@ -1177,6 +1199,6 @@ func GitExported(dir string) (GitExportOptions, string, error) {
 	if err := json.Unmarshal(data, &rec); err != nil {
 		return GitExportOptions{}, "", err
 	}
-	return GitExportOptions{Full: rec.Full, Archived: rec.Archived, Branches: rec.Branches, Large: rec.Large, LargeAt: rec.LargeAt},
+	return GitExportOptions{Full: rec.Full, Archived: rec.Archived, Branches: rec.Branches, Line: rec.Line, Large: rec.Large, LargeAt: rec.LargeAt},
 		rec.Project, nil
 }

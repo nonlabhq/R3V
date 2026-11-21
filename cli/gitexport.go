@@ -20,14 +20,15 @@ func cmdExportGit(args []string) error {
 	noLFS := fs.Bool("no-lfs", false, "large and binary files into Git itself (default: Git LFS)")
 	noLarge := fs.Bool("no-large", false, "leave large files out (kept in R3V)")
 	largeAt := fs.String("large-at", "50MB", "from what size a file is large (e.g. 20MB)")
+	line := fs.String("line", "", "only this branch's main line (e.g. main): a merge one commit, no other branches")
 	var branches multiFlag
 	fs.Var(&branches, "branch", "only this branch (and what it comes from); again for more")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
 	}
-	if len(pos) != 1 || (*noLFS && *noLarge) {
-		return usageError("usage: r3v export-git <folder> [--full] [--archived] [--branch NAME…] [--no-lfs | --no-large] [--large-at SIZE]")
+	if len(pos) != 1 || (*noLFS && *noLarge) || (*line != "" && (*archived || len(branches) > 0)) {
+		return usageError("usage: r3v export-git <folder> [--full] [--archived] [--branch NAME… | --line BRANCH] [--no-lfs | --no-large] [--large-at SIZE]")
 	}
 	at, err := parseSize(*largeAt)
 	if err != nil {
@@ -43,6 +44,11 @@ func cmdExportGit(args []string) error {
 		o.Large = project.LargeInGit
 	case *noLarge:
 		o.Large = project.LargeLeave
+	}
+	if *line != "" {
+		if o.Line, err = r.ResolveBranch(*line); err != nil {
+			return err
+		}
 	}
 	for _, b := range branches {
 		key, err := r.ResolveBranch(b)

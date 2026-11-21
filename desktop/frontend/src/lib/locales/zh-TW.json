@@ -2046,5 +2046,6 @@
 "Install Git (git-scm.com) first: R3V writes the repository with it.": "請先安裝 Git（git-scm.com）：R3V 用它寫入 repository。",
 "Last exported {when} to {folder}. Again adds what's new.": "上次在{when}匯出到 {folder}。再匯出一次會補上新的內容。",
 "The whole history as commits, branches and tags, e.g. to put it on GitHub.": "把整段歷史寫成 commit、分支和 tag，例如放到 GitHub。",
-"Export again": "再匯出一次"
+"Export again": "再匯出一次",
+"Only one branch's line, each merge one commit:": "只有一條分支的主線，每個合併一個 commit："
 }

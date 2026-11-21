@@ -2046,5 +2046,6 @@
 "Install Git (git-scm.com) first: R3V writes the repository with it.": "Instala Git primero (git-scm.com): R3V escribe el repositorio con él.",
 "Last exported {when} to {folder}. Again adds what's new.": "Exportado por última vez {when} a {folder}. De nuevo añade lo nuevo.",
 "The whole history as commits, branches and tags, e.g. to put it on GitHub.": "Todo el historial como commits, ramas y etiquetas, por ejemplo para GitHub.",
-"Export again": "Exportar de nuevo"
+"Export again": "Exportar de nuevo",
+"Only one branch's line, each merge one commit:": "Solo la línea de una rama, cada fusión un commit:"
 }

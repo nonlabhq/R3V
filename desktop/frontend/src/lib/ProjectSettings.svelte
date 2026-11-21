@@ -497,7 +497,7 @@
 {/if}
 
 {#if gitOpen}
-  <GitExportDialog root={p.root} {progress} onexported={() => readGitInfo(p.root)} onclose={() => (gitOpen = false)} />
+  <GitExportDialog root={p.root} {progress} branches={(branchList?.branches ?? []).map((b) => ({ key: b.name, name: b.label || b.name }))} onexported={() => readGitInfo(p.root)} onclose={() => (gitOpen = false)} />
 {/if}
 {#if guideAsk}
   <AgentGuideDialog root={p.root} theirs={guide === "theirs"} onclose={() => (guideAsk = false)} ondone={() => (guide = "has")} />

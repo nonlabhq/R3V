@@ -24,15 +24,18 @@
 
   // A project's history as a Git repository (docs/design/git-export.md):
   // where, and how; then what was written.
-  let { root, progress = null, onexported, onclose }: {
+  let { root, branches = [], progress = null, onexported, onclose }: {
     root: string;
+    branches?: { key: string; name: string }[]; // to pick the line of (main first)
     progress?: Progress | null;
     onexported: () => void; // (Settings reads its Export again)
     onclose: () => void;
   } = $props();
 
   let folder = $state("");
-  let full = $state(false);
+  let history = $state<"tidied" | "full" | "line">("tidied");
+  let line = $state("");
+  $effect(() => { if (!line && branches.length) line = (branches.find((b) => b.key === "main") ?? branches[0]).key; });
   let large = $state<"lfs" | "git" | "leave">("lfs");
   let largeMB = $state(50);
   let archived = $state(false);
@@ -49,7 +52,8 @@
     busy = true;
     error = "";
     try {
-      done = await api.ExportGit(root, folder, { full, archived, large, largeAt: Math.max(1, largeMB) * 1024 * 1024 });
+      done = await api.ExportGit(root, folder, { full: history === "full", archived: history !== "line" && archived,
+        line: history === "line" ? line : "", large, largeAt: Math.max(1, largeMB) * 1024 * 1024 });
       onexported();
     } catch (e) {
       error = errorText(e);
@@ -71,8 +75,14 @@
     </div>
     <fieldset disabled={busy}>
       <legend>{t("History")}</legend>
-      <label><input type="radio" bind:group={full} value={false} /> {t("Tidied: an agent's versions in one step as one commit")}</label>
-      <label><input type="radio" bind:group={full} value={true} /> {t("Every version a commit of its own")}</label>
+      <label><input type="radio" bind:group={history} value="tidied" /> {t("Tidied: an agent's versions in one step as one commit")}</label>
+      <label><input type="radio" bind:group={history} value="full" /> {t("Every version a commit of its own")}</label>
+      {#if branches.length}
+        <label><input type="radio" bind:group={history} value="line" /> {t("Only one branch's line, each merge one commit:")}
+          <select bind:value={line} disabled={history !== "line"} aria-label={t("Branch")}>
+            {#each branches as b (b.key)}<option value={b.key}>{b.name}</option>{/each}
+          </select></label>
+      {/if}
     </fieldset>
     <fieldset disabled={busy}>
       <legend>{t("Large and binary files")}</legend>
@@ -83,7 +93,9 @@
         <label class="size">{t("Large from")} <input type="number" min="1" bind:value={largeMB} aria-label={t("Size in MB")} /> MB</label>
       {/if}
     </fieldset>
-    <label class="check"><input type="checkbox" bind:checked={archived} disabled={busy} /> {t("Archived branches too")}</label>
+    {#if history !== "line"}
+      <label class="check"><input type="checkbox" bind:checked={archived} disabled={busy} /> {t("Archived branches too")}</label>
+    {/if}
     {#if busy}
       <p class="hint">{t("Exporting…")}</p>
       {#if progress}<ProgressBar p={progress} />{/if}

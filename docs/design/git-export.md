@@ -18,7 +18,7 @@ Git back into R3V (commits coming back as versions) is not part of this.
 ## The command
 
 ```
-r3v export-git <folder> [--full] [--archived] [--branch NAME…]
+r3v export-git <folder> [--full] [--archived] [--branch NAME… | --line BRANCH]
                [--no-lfs | --no-large] [--large-at SIZE] [--json]
 ```
 
@@ -28,6 +28,9 @@ r3v export-git <folder> [--full] [--archived] [--branch NAME…]
 - `--full`: every version a commit of its own (default: tidied, below).
 - `--archived`: archived branches too, under `refs/archive/<key>`.
 - `--branch`: only these branches (and what they come from).
+- `--line BRANCH`: only that branch's line (`--line main`): down its first
+  parents, each merge one commit with one parent, no other branch. The
+  shortest history; tidied as the rest unless `--full`.
 - Large files: Git LFS by default (below); `--large-at SIZE` changes the
   size (50MB), `--no-lfs` writes them into Git, `--no-large` leaves them out.
 - Contents not on this computer are downloaded first, all in one go;
