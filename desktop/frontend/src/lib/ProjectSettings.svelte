@@ -14,9 +14,10 @@
   import MoveProjectDialog from "./MoveProjectDialog.svelte";
   import ProjectWorkflow from "./ProjectWorkflow.svelte";
   import AgentGuideDialog from "./AgentGuideDialog.svelte";
+  import GitExportDialog, { gitExportLines } from "./GitExportDialog.svelte";
   import SettingsTabs from "$shared/team/SettingsTabs.svelte";
   import { branchLabel, branchLane } from "$shared/branches";
-  import { ago, type BranchList, type ArchivedBranch, type SectionView, type StepsInfo } from "./api";
+  import { ago, type BranchList, type ArchivedBranch, type SectionView, type StepsInfo, type GitExportInfo } from "./api";
 
   // A project's settings: its name, where it is, its branches, its rules,
   // its workflow, and what can be done with it (check it, unlink or delete
@@ -71,6 +72,30 @@
     const r = hereRoot;
     if (r) api.ProjectInfo(r).then((i) => (info = i)).catch(() => {});
   });
+
+  // Export as a Git repository (Nightly while it's new): the last export
+  // on this computer, to go on with.
+  let gitInfo = $state<GitExportInfo | null>(null);
+  let gitOpen = $state(false);
+  let gitAgain = $state(false);
+  const readGitInfo = (r: string) => api.GitExportInfo(r).then((i) => { if (r === hereRoot) gitInfo = i; }).catch(() => {});
+  $effect(() => {
+    const r = hereRoot;
+    gitInfo = null;
+    if (r) readGitInfo(r);
+  });
+  async function exportAgain() {
+    gitAgain = true;
+    try {
+      const res = await api.ExportGitAgain(p.root);
+      if (res) toast(gitExportLines(res).join(" "), "ok", 8000);
+      readGitInfo(p.root);
+    } catch (e) {
+      toast(errorText(e), "error", 9000);
+    } finally {
+      gitAgain = false;
+    }
+  }
 
   // Agents' steps: this computer's choices.
   let steps = $state<StepsInfo | null>(null);
@@ -356,6 +381,25 @@
   </section>
 {/snippet}
 
+{#snippet exportPart()}
+  {#if gitInfo?.available}
+    <section>
+      <h3>{t("Export")}</h3>
+      <div class="action">
+        <div><strong>{t("Export as a Git repository")}</strong>
+          <p class="hint">{#if !gitInfo.hasGit}{t("Install Git (git-scm.com) first: R3V writes the repository with it.")}
+            {:else if gitInfo.folder}{t("Last exported {when} to {folder}. Again adds what's new.", { when: ago(gitInfo.time), folder: gitInfo.folder })}
+            {:else}{t("The whole history as commits, branches and tags, e.g. to put it on GitHub.")}{/if}</p></div>
+        {#if gitInfo.folder && gitInfo.hasGit}
+          <button onclick={() => api.ShowFolder(gitInfo!.folder)}>{t("Open folder")}</button>
+          <button onclick={exportAgain} disabled={gitAgain}>{gitAgain ? t("Exporting…") : t("Export again")}</button>
+        {/if}
+        <button onclick={() => (gitOpen = true)} disabled={!gitInfo.hasGit || gitAgain}>{t("Export…")}</button>
+      </div>
+    </section>
+  {/if}
+{/snippet}
+
 {#snippet danger()}
   <section class="danger-zone">
     <h3>{t("Danger zone")}</h3>
@@ -410,6 +454,7 @@
     {@render rulesPart()}
     {@render workflowPart()}
     {@render healthPart()}
+    {@render exportPart()}
   {/if}
   {@render danger()}
 {/snippet}
@@ -426,7 +471,7 @@
         {:else}
           {@render naming()}
           {@render place()}
-          {#if here && info}{@render healthPart()}{/if}
+          {#if here && info}{@render healthPart()}{@render exportPart()}{/if}
           {@render danger()}
         {/if}
       {/snippet}
@@ -451,6 +496,9 @@
   </Modal>
 {/if}
 
+{#if gitOpen}
+  <GitExportDialog root={p.root} {progress} branches={(branchList?.branches ?? []).map((b) => ({ key: b.name, name: b.label || b.name }))} onexported={() => readGitInfo(p.root)} onclose={() => (gitOpen = false)} />
+{/if}
 {#if guideAsk}
   <AgentGuideDialog root={p.root} theirs={guide === "theirs"} onclose={() => (guideAsk = false)} ondone={() => (guide = "has")} />
 {/if}

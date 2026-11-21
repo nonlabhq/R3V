@@ -23,6 +23,7 @@ const (
 	StageUploading   = "uploading"   // sending files to the team
 	StageDownloading = "downloading" // fetching files from the team
 	StageExporting   = "exporting"   // writing a version to another folder
+	StageGit         = "git"         // writing the history as a Git repository (Done of Total commits)
 	// StageFinishing: the files are up; the version's folder lists, the
 	// version and the branch follow (Done of Total steps).
 	StageFinishing = "finishing"

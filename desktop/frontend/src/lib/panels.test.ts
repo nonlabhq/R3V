@@ -199,7 +199,7 @@ describe("ProjectHeader", () => {
     const { rerender } = render(ProjectHeader, { st: code });
     await waitFor(() => expect(main().textContent).toContain("Open in Cursor"));
     // (each reload gives a new state for the same folder)
-    await rerender({ st: { ...code } });
+    await rerender({ st: { ...(code as object) } as never });
     expect(main().textContent).toContain("Open in Cursor");
     expect(api.OpenedWith).toHaveBeenCalledTimes(1);
   });

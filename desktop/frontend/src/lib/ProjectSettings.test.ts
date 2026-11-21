@@ -139,3 +139,51 @@ describe("BranchSettings", () => {
     expect(screen.getByText("3 versions")).toBeTruthy();
   });
 });
+
+describe("ProjectSettings: Export", () => {
+  const result = { folder: "D:/Song-git", first: true, commits: 12, versions: 30, waiting: 2, branches: 3, tags: 1, in_lfs: 4, left_out: 0, bytes: 1, downloaded: 0 };
+
+  it("isn't there in a build without it", async () => {
+    api.GitExportInfo.mockResolvedValue({ available: false, hasGit: true, folder: "", time: "", choice: null });
+    render(ProjectSettings, props());
+    await screen.findByText("Danger zone");
+    await waitFor(() => expect(api.GitExportInfo).toHaveBeenCalled());
+    expect(screen.queryByText("Export as a Git repository")).toBeNull();
+  });
+
+  it("says to install Git first when it isn't there", async () => {
+    api.GitExportInfo.mockResolvedValue({ available: true, hasGit: false, folder: "", time: "", choice: null });
+    render(ProjectSettings, props());
+    expect(await screen.findByText(/Install Git \(git-scm.com\) first/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Export…" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("exports into a folder chosen, as chosen, then offers to export again there", async () => {
+    api.GitExportInfo.mockResolvedValue({ available: true, hasGit: true, folder: "", time: "", choice: null });
+    api.ChooseFolder.mockResolvedValue("D:/Song-git");
+    api.ExportGit.mockResolvedValue(result);
+    render(ProjectSettings, props());
+    await fireEvent.click(await screen.findByRole("button", { name: "Export…" }));
+    const dialog = screen.getByRole("dialog");
+    expect((within(dialog).getByRole("button", { name: "Export" }) as HTMLButtonElement).disabled).toBe(true); // (no folder yet)
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Choose…" }));
+    await waitFor(() => expect((within(dialog).getByLabelText("Folder") as HTMLInputElement).value).toBe("D:/Song-git"));
+    // (only one branch's line: no archived branches with it)
+    await fireEvent.click(within(dialog).getByLabelText(/Only one branch's line/));
+    expect(within(dialog).queryByLabelText(/Archived branches too/)).toBeNull();
+    expect((within(dialog).getByRole("combobox", { name: "Branch" }) as HTMLSelectElement).value).toBe("main");
+    await fireEvent.click(within(dialog).getByLabelText(/Every version a commit/));
+    await fireEvent.click(within(dialog).getByLabelText(/Archived branches too/));
+    api.GitExportInfo.mockResolvedValue({ available: true, hasGit: true, folder: "D:/Song-git", time: new Date().toISOString(),
+      choice: { full: true, archived: true, large: "lfs", largeAt: 52428800 } });
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Export" }));
+    expect(api.ExportGit).toHaveBeenCalledWith("C:/Song", "D:/Song-git", { full: true, archived: true, line: "", large: "lfs", largeAt: 52428800 });
+    expect(await within(dialog).findByText("12 commits and 3 branches written (30 versions).")).toBeTruthy();
+    expect(within(dialog).getByText(/2 versions of agents' steps still going on/)).toBeTruthy();
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(await screen.findByRole("button", { name: "Export again" })).toBeTruthy();
+    api.ExportGitAgain.mockResolvedValue({ ...result, first: false, commits: 0 });
+    await fireEvent.click(screen.getByRole("button", { name: "Export again" }));
+    await waitFor(() => expect(api.ExportGitAgain).toHaveBeenCalledWith("C:/Song"));
+  });
+});
