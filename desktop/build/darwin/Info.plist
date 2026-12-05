@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleName</key>
+	<string>R3V</string>
+	<key>CFBundleExecutable</key>
+	<string>R3V</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.nonlabhq.r3v</string>
+	<key>CFBundleVersion</key>
+	<string>@NUMVER@</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@NUMVER@</string>
+	<key>CFBundleGetInfoString</key>
+	<string>R3V @VERSION@</string>
+	<key>CFBundleIconFile</key>
+	<string>icons</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.developer-tools</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>(c) 2026 nonlab</string>
+</dict>
+</plist>

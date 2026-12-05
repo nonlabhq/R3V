@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -188,14 +189,18 @@ func (a *App) AddWorkspace(root, folder, branch, from, agent string) (*Workspace
 }
 
 // cliPath is the r3v program installed with the app (bin\r3v.exe beside
-// it), "" when there is none (a build run from source): the hook then runs
-// the r3v on PATH.
+// it; bin/r3v inside the Mac app), "" when there is none (a build run from
+// source): the hook then runs the r3v on PATH.
 func cliPath() string {
 	exe, err := os.Executable()
 	if err != nil {
 		return ""
 	}
-	p := filepath.Join(filepath.Dir(exe), "bin", "r3v.exe")
+	name := "r3v"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	p := filepath.Join(filepath.Dir(exe), "bin", name)
 	if _, err := os.Stat(p); err != nil {
 		return ""
 	}

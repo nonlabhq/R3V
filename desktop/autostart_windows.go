@@ -3,20 +3,13 @@ package desktop
 import (
 	"errors"
 	"os"
-	"path/filepath"
 
-	"github.com/nonlabhq/r3v/internal/teams"
 	"github.com/nonlabhq/r3v/internal/version"
 
 	"golang.org/x/sys/windows/registry"
 )
 
-const (
-	runKey = `Software\Microsoft\Windows\CurrentVersion\Run`
-	// backgroundFlag starts R3V in the tray without opening the window
-	// (used when Windows starts it at sign-in).
-	backgroundFlag = "--background"
-)
+const runKey = `Software\Microsoft\Windows\CurrentVersion\Run`
 
 func autostartCommand() (string, error) {
 	exe, err := os.Executable()
@@ -73,13 +66,3 @@ func (a *App) SetAutostart(on bool) error {
 // runValue names the sign-in entry: the app's name, so a build with
 // extensions (named for its edition) has its own next to the public app's.
 func runValue() string { return version.Name() }
-
-// autostartFile keeps the choice in the settings folder when R3V_CONFIG_DIR
-// is set (tests, the demo): such a run neither shows this user's own choice
-// nor has Windows start a test build at sign-in. "" otherwise.
-func autostartFile() string {
-	if os.Getenv("R3V_CONFIG_DIR") == "" {
-		return ""
-	}
-	return filepath.Join(teams.Dir(), "autostart")
-}

@@ -13,6 +13,7 @@ import (
 	"github.com/nonlabhq/r3v/internal/version"
 	"log"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -23,9 +24,6 @@ import (
 
 //go:embed all:frontend/dist
 var assets embed.FS
-
-//go:embed build/windows/icon.ico
-var trayIcon []byte
 
 // Run starts the app and returns when it quits (extensions register what
 // they add first).
@@ -110,9 +108,12 @@ func Run() {
 		MinHeight:        560,
 		BackgroundColour: application.NewRGB(24, 25, 29),
 		// No Windows title bar: the app draws its own, with the open projects
-		// as tabs and the window's buttons (it drags the window too).
-		Frameless: true,
-		URL:       "/",
+		// as tabs and the window's buttons (it drags the window too). On a
+		// Mac the system draws its three buttons at the top left, over the
+		// page, which keeps that corner clear for them (macChrome).
+		Frameless: !macChrome,
+		Mac:       application.MacWindow{TitleBar: application.MacTitleBarHidden},
+		URL:       windowURL(),
 		// Started by Windows at sign-in: stay in the tray.
 		Hidden: slices.Contains(os.Args[1:], backgroundFlag),
 		// Files dropped from Explorer on the Files tab (data-file-drop-target).
@@ -127,6 +128,12 @@ func Run() {
 		window.Hide()
 		e.Cancel()
 	})
+
+	// Full screen, a Mac hides the window's buttons: the page closes the
+	// room it keeps for them.
+	for ev, on := range map[events.WindowEventType]bool{events.Common.WindowFullscreen: true, events.Common.WindowUnFullscreen: false} {
+		window.OnWindowEvent(ev, func(*application.WindowEvent) { svc.emit("fullscreen", on) })
+	}
 
 	// Started from an r3v:// link: the page opens it once it's up (TakeLink).
 	svc.handLinks(os.Args[1:])
@@ -148,6 +155,9 @@ func Run() {
 		app.Quit()
 	})
 
+	// macOS: clicking the Dock icon shows the window again after it was closed.
+	app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) { showWindow() })
+
 	tray := app.SystemTray.New()
 	tray.SetIcon(trayIcon)
 	tray.SetTooltip(version.Name())
@@ -157,6 +167,18 @@ func Run() {
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// macChrome: the window has the Mac's own buttons (close, minimise, zoom).
+const macChrome = runtime.GOOS == "darwin"
+
+// windowURL is the page the window opens: it is told when the Mac draws
+// the window's buttons, so it draws none and leaves their corner clear.
+func windowURL() string {
+	if macChrome {
+		return "/?chrome=mac"
+	}
+	return "/"
 }
 
 // FilesDrop is files dropped on a folder of a project (the drop target's

@@ -8,10 +8,14 @@ import (
 	"os"
 )
 
-// renameNoReplace moves src to dst, failing when dst exists.
+// renameNoReplace moves src to dst, failing when dst exists. Where file
+// names ignore case (a Mac), dst "exists" when only the case changes: it
+// is src itself, and the rename goes on.
 func renameNoReplace(src, dst string) error {
-	if _, err := os.Lstat(dst); err == nil {
-		return fs.ErrExist
+	if d, err := os.Lstat(dst); err == nil {
+		if s, err := os.Lstat(src); err != nil || !os.SameFile(s, d) {
+			return fs.ErrExist
+		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}

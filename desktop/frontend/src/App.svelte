@@ -674,6 +674,13 @@
   // The sidebar folds to the logo and a button to open it again (remembered).
   const SIDEBAR_KEY = "r3v.sidebar";
   let folded = $state(recall(SIDEBAR_KEY) === "folded");
+  // On a Mac the system draws the window's buttons at the top left (the app
+  // says so in the page's address): the page draws none and keeps that
+  // corner clear, except full screen, when the Mac hides them.
+  const mac = new URLSearchParams(location.search).get("chrome") === "mac";
+  let fullscreen = $state(false);
+  const lights = $derived(mac && !fullscreen);
+  const mod = mac ? "⌘" : "Ctrl+";
   function fold(on: boolean) { folded = on; remember(SIDEBAR_KEY, on ? "folded" : ""); }
   // Its edge is dragged to size it; past its narrowest by a stretch it
   // folds, and dragged out from folded it opens again (remembered).
@@ -924,6 +931,7 @@
       if (ev.data.overview && ev.data.team === overview?.currentTeam && !onboarding) reload();
     });
     const offLinks = Events.On("open-link", () => openLinks());
+    const offFullscreen = Events.On("fullscreen", (ev: { data: boolean }) => { fullscreen = !!ev.data; });
     openLinks(); // (started from a link)
     return () => {
       offProgress();
@@ -932,6 +940,7 @@
       offTeams();
       offTeamKeys();
       offLinks();
+      offFullscreen();
     };
   });
 
@@ -1006,18 +1015,22 @@
     <aside>
       {#if folded}
       <!-- folded: the same rows as unfolded, so nothing moves when it folds -->
-      <div class="aside-top folded-top">
+      <!-- (under the Mac's window buttons: no logo, and the tabs' ground, one strip with them) -->
+      <div class="aside-top folded-top" class:lights>
+        {#if !lights}
         <button class="logo" onclick={() => (appSettings = true)} title={t("R3V settings")} aria-label={t("R3V settings")}>
           <img src="/brand/r3v-icon-small.svg" alt="" />
           {#if update || current?.keysUnreadable || overview.teamError}<span class="news" title={t("Open the sidebar to see what's new")}></span>{/if}
         </button>
+        {/if}
       </div>
       {#if current}
         <div class="team-slot"><TeamMenu folded {overview} {reload} {home} onhome={() => goHome()} onhomebehind={() => openTab(homeRef(teamId))}
           onteam={switchTeam} onsettings={openTeamSettings} /></div>
       {/if}
+      <!-- (on a Mac it is in the tab row, beside the window's buttons) -->
       <div class="section-slot">
-        <button class="ghost fold" onclick={() => fold(false)} title={t("Show the sidebar") + " (Ctrl+\\)"} aria-label={t("Show the sidebar")}>»</button>
+        {#if !mac}{@render unfold()}{/if}
       </div>
       <!-- folded: the projects as their icons -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -1051,7 +1064,7 @@
         </div>
       {/if}
       {:else}
-      <div class="aside-top">
+      <div class="aside-top" class:lights>
       <button class="brand" onclick={() => (appSettings = true)} title={t("R3V settings")}>
         <Wordmark />
         {#if edition}<span class="edition" title={t("A R3V build with extensions")}>{edition}</span>{/if}
@@ -1062,7 +1075,7 @@
           v{appVersion.split("-")[0]}{#if appVersion.includes("-nightly")}<span class="channel">Nightly</span>{/if}
         </button>
       {/if}
-      <button class="ghost fold" onclick={() => fold(true)} title={t("Hide the sidebar") + " (Ctrl+\\)"} aria-label={t("Hide the sidebar")}>«</button>
+      <button class="ghost fold" onclick={() => fold(true)} title={t("Hide the sidebar") + ` (${mod}\\)`} aria-label={t("Hide the sidebar")}>«</button>
       </div>
       <div class="team-slot"><TeamMenu {overview} {reload} {home} onhome={() => goHome()} onhomebehind={() => openTab(homeRef(teamId))} onteam={switchTeam}
         onsettings={openTeamSettings} /></div>
@@ -1170,7 +1183,8 @@
 
     <section class="content">
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="titlebar" ondblclick={(e) => { if (!(e.target as HTMLElement).closest(".tab, button")) win(() => Window.ToggleMaximise()); }}>
+      <div class="titlebar" class:lights ondblclick={(e) => { if (!(e.target as HTMLElement).closest(".tab, button")) win(() => Window.ToggleMaximise()); }}>
+        {#if mac && folded}<div class="tb-unfold">{@render unfold()}</div>{/if}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div class="tabs" role="tablist" tabindex="-1" aria-label={t("Open projects")}
           onclickcapture={(e) => { if (tabDragged) { e.stopPropagation(); e.preventDefault(); } }}>
@@ -1194,7 +1208,7 @@
             </div>
           {/each}
           <button class="tab-add" class:on={launching} onclick={() => (launching = !launching)} aria-label={t("Open a project or team…")}
-            title={t("Open a project or team…") + " (Ctrl+T)"}>+</button>
+            title={t("Open a project or team…") + ` (${mod}T)`}>+</button>
         </div>
         {@render winControls()}
       </div>
@@ -1259,7 +1273,13 @@
   </div>
 {/if}
 
+{#snippet unfold()}
+  <button class="ghost fold" onclick={() => fold(false)} title={t("Show the sidebar") + ` (${mod}\\)`} aria-label={t("Show the sidebar")}>»</button>
+{/snippet}
+
+<!-- The window's buttons, drawn here except on a Mac, which draws its own. -->
 {#snippet winControls()}
+  {#if !mac}
   <div class="win">
     <button onclick={() => win(() => Window.Minimise())} aria-label={t("Minimize")} title={t("Minimize")}>
       <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5.5h8" /></svg>
@@ -1271,6 +1291,7 @@
       <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg>
     </button>
   </div>
+  {/if}
 {/snippet}
 
 {#snippet updateActions(u: UpdateInfo)}
@@ -1650,6 +1671,17 @@
     z-index: var(--z-menu); --wails-draggable: drag; }
   .bare-bar button { --wails-draggable: no-drag; }
   .aside-top { margin: calc(var(--sp-12) * -1) calc(var(--sp-10) * -1) 0; padding: var(--sp-8) var(--sp-10) 0; }
+  /* A Mac's window buttons sit at the top left (--lights-w wide with their
+     margins): the logo starts after them. Folded, the sidebar is narrower
+     than they are: its top takes the tabs' ground, one strip with them, and
+     the button that opens it again follows them in the tab row. */
+  .aside-top.lights:not(.folded-top) { padding: var(--sp-4) var(--sp-10) 0 calc(var(--lights-w) - var(--sp-8)); }
+  .folded-top.lights { position: relative; }
+  .folded-top.lights::before { content: ""; position: absolute; inset: 0 0 auto; height: var(--titlebar-h); box-sizing: border-box;
+    background: var(--surface-titlebar); border-bottom: var(--border-width) solid var(--pane-edge); }
+  .tb-unfold { align-self: center; flex: none; display: flex; padding: 0 var(--sp-4); }
+  .titlebar.lights .tb-unfold { padding-left: calc(var(--lights-w) - var(--side-folded-w) - var(--sp-2)); }
+  .tb-unfold .fold { margin: 0; }
   .placeholder { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: var(--sp-40); }
   .placeholder h1 { margin: var(--sp-6) 0; }
   .big { font-size: 44px; color: var(--faint); }
