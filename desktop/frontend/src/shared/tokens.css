@@ -263,6 +263,12 @@
   --graph-ground: radial-gradient(circle, var(--dot-grid) 1px, transparent 1.4px);
   --graph-ground-size: 18px 18px;
 
+  /* A Mac's window buttons: the corner kept clear for them (the three
+     buttons end 69px in on macOS 26, sooner before it), and the folded
+     sidebar they overhang. */
+  --lights-w: 80px;
+  --side-folded-w: 60px;
+
   /* Layers. */
   --z-sticky: 3;
   --z-dropdown: 20;

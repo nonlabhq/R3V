@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -35,6 +36,10 @@ type UpdateState struct {
 	Error string `json:"error"`
 	Auto  bool   `json:"auto"` // installed on its own (see SetAutoUpdate)
 }
+
+// installsUpdates: releases carry a Windows installer only, so elsewhere a
+// newer release is shown with its page and never downloaded or run.
+const installsUpdates = runtime.GOOS == "windows"
 
 var updateCache struct {
 	sync.Mutex
@@ -97,9 +102,11 @@ func (a *App) CheckUpdate() (*UpdateInfo, error) {
 	}
 	updateCache.checked, updateCache.info, updateCache.rel = time.Now(), nil, r
 	if r != nil {
-		updateCache.info = &UpdateInfo{Version: r.Version, PageURL: r.PageURL, DownloadURL: r.DownloadURL,
-			Installable: r.Installable(), Required: r.Requires(current)}
-		if r.Installable() && updateCache.state.Stage == "" {
+		updateCache.info = &UpdateInfo{Version: r.Version, PageURL: r.PageURL, Required: r.Requires(current)}
+		if installsUpdates {
+			updateCache.info.DownloadURL, updateCache.info.Installable = r.DownloadURL, r.Installable()
+		}
+		if updateCache.info.Installable && updateCache.state.Stage == "" {
 			go a.DownloadUpdate()
 		}
 	}
@@ -161,7 +168,7 @@ func (a *App) SetChannel(channel string) (*UpdateInfo, error) {
 func (a *App) DownloadUpdate() error {
 	updateCache.Lock()
 	r := updateCache.rel
-	if r == nil || !r.Installable() {
+	if r == nil || !r.Installable() || !installsUpdates {
 		updateCache.Unlock()
 		return errors.New("no update to install")
 	}
