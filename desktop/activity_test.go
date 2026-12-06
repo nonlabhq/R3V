@@ -87,6 +87,7 @@ func TestTeamActivityOfAHostedTeam(t *testing.T) {
 		{"time": now.Format(time.RFC3339Nano), "kind": "merge", "project": "p1", "projectName": "Song",
 			"branch": "Main", "version": "v3", "title": "Both verses", "by": cloudtest.Owner, "byName": "Robin"},
 	})
+	waitTidy() // (the tidy-up after the commit asks the service too)
 	f.ResetRequests()
 	items, err := a.TeamActivity(hosted.ID, 400)
 	if err != nil {
