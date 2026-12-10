@@ -2047,5 +2047,7 @@
 "Last exported {when} to {folder}. Again adds what's new.": "Exportado {when} para {folder}. De novo adiciona o que é novo.",
 "The whole history as commits, branches and tags, e.g. to put it on GitHub.": "Todo o histórico como commits, branches e tags, por exemplo para o GitHub.",
 "Export again": "Exportar de novo",
-"Only one branch's line, each merge one commit:": "Só a linha de uma branch, cada merge um commit:"
+"Only one branch's line, each merge one commit:": "Só a linha de uma branch, cada merge um commit:",
+"Removed": "Removido",
+"Read": "Ler"
 }

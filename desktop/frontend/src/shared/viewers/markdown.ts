@@ -70,13 +70,25 @@ const cells = (row: string) => row.trim().replace(/^\||\|$/g, "").split("|").map
 
 /** The HTML for a Markdown text (safe to insert: see above). */
 export function renderMarkdown(src: string, files?: MdFiles): string {
+  return markdownBlocks(src, files).map((b) => b.html).join("\n");
+}
+
+/** A block of a note (a heading, a paragraph, a list, a table…): its
+ * source, which tells it from others, and its HTML. */
+export type MdBlock = { key: string; html: string };
+
+/** A note's blocks, in order. */
+export function markdownBlocks(src: string, files?: MdFiles): MdBlock[] {
   const lines = src.replace(/\r\n?/g, "\n").split("\n");
-  const out: string[] = [];
-  let i = 0;
+  const blocks: MdBlock[] = [];
+  let i = 0, from = 0;
+  // (each block's HTML with the lines it came from)
+  const out = { push: (html: string) => blocks.push({ key: lines.slice(from, i).join("\n").trim(), html }) };
   const isBlockStart = (l: string) => /^(#{1,6}\s|>|```|\s*([-*+]|\d+[.)])\s|\s*(-{3,}|\*{3,}|_{3,})\s*$)/.test(l);
   while (i < lines.length) {
     const line = lines[i];
     if (!line.trim()) { i++; continue; }
+    from = i;
     // fenced code
     const fence = /^```/.exec(line);
     if (fence) {
@@ -87,8 +99,8 @@ export function renderMarkdown(src: string, files?: MdFiles): string {
       continue;
     }
     const h = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
-    if (h) { out.push(`<h${h[1].length}>${inline(h[2], files)}</h${h[1].length}>`); i++; continue; }
-    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { out.push("<hr>"); i++; continue; }
+    if (h) { i++; out.push(`<h${h[1].length}>${inline(h[2], files)}</h${h[1].length}>`); continue; }
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { i++; out.push("<hr>"); continue; }
     if (/^>/.test(line)) {
       const body: string[] = [];
       for (; i < lines.length && /^>/.test(lines[i]); i++) body.push(lines[i].replace(/^>\s?/, ""));
@@ -126,5 +138,68 @@ export function renderMarkdown(src: string, files?: MdFiles): string {
     for (; i < lines.length && lines[i].trim() && (para.length === 0 || !isBlockStart(lines[i])); i++) para.push(lines[i].trim());
     out.push(`<p>${inline(para.join(" "), files)}</p>`);
   }
+  return blocks;
+}
+
+/** Labels of what changed, in the page's language. */
+export type MdChangeLabels = { before: string; removed: string };
+
+/** The HTML of a note as it is now, what changed since before marked
+ * block by block: added, changed (what it was, folded under it), removed
+ * (folded where it was). Safe to insert, as renderMarkdown. */
+export function renderMarkdownChanges(now: string, before: string, labels: MdChangeLabels, files?: MdFiles): string {
+  const a = markdownBlocks(before, files), b = markdownBlocks(now, files);
+  const pairs = sameBlocks(a.map((x) => x.key), b.map((x) => x.key));
+  const out: string[] = [];
+  let i = 0, j = 0;
+  const gap = (ui: number, uj: number) => {
+    const gone = a.slice(i, ui), came = b.slice(j, uj);
+    const was = gone.map((x) => x.html).join("\n");
+    if (came.length && gone.length) {
+      out.push(`<div class="md-chg md-changed">${came.map((x) => x.html).join("\n")}` +
+        `<details class="md-was"><summary>${esc(labels.before)}</summary>${was}</details></div>`);
+    } else if (came.length) {
+      out.push(`<div class="md-chg md-added">${came.map((x) => x.html).join("\n")}</div>`);
+    } else if (gone.length) {
+      out.push(`<details class="md-chg md-removed"><summary>${esc(labels.removed)} · ${esc(gist(gone[0].key))}</summary>${was}</details>`);
+    }
+    i = ui;
+    j = uj;
+  };
+  for (const [pi, pj] of pairs) {
+    gap(pi, pj);
+    out.push(b[pj].html);
+    i = pi + 1;
+    j = pj + 1;
+  }
+  gap(a.length, b.length);
   return out.join("\n");
+}
+
+// A block's first words, for its folded line.
+const gist = (key: string) => {
+  const t = key.replace(/^[#>\s*+\-|`]+|\d+[.)]\s+/g, "").replace(/\s+/g, " ").trim();
+  return t.length > 60 ? t.slice(0, 60) + "…" : t;
+};
+
+/** The blocks two notes share, in order (a longest common run): pairs of
+ * their indexes. */
+export function sameBlocks(a: string[], b: string[]): [number, number][] {
+  // (the same start and end left out first: most changes are a few blocks)
+  let s = 0;
+  while (s < a.length && s < b.length && a[s] === b[s]) s++;
+  let e = 0;
+  while (e < a.length - s && e < b.length - s && a[a.length - 1 - e] === b[b.length - 1 - e]) e++;
+  const n = a.length - s - e, m = b.length - s - e;
+  const len: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let x = n - 1; x >= 0; x--)
+    for (let y = m - 1; y >= 0; y--)
+      len[x][y] = a[s + x] === b[s + y] ? len[x + 1][y + 1] + 1 : Math.max(len[x + 1][y], len[x][y + 1]);
+  const out: [number, number][] = [];
+  for (let k = 0; k < s; k++) out.push([k, k]);
+  for (let x = 0, y = 0; x < n && y < m;) {
+    if (a[s + x] === b[s + y]) { out.push([s + x, s + y]); x++; y++; } else if (len[x + 1][y] >= len[x][y + 1]) x++; else y++;
+  }
+  for (let k = e; k > 0; k--) out.push([a.length - k, b.length - k]);
+  return out;
 }
