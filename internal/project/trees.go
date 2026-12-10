@@ -2,6 +2,7 @@ package project
 
 import (
 	"bytes"
+	"container/list"
 	"fmt"
 	"io"
 	"os"
@@ -27,37 +28,70 @@ func (r *Repo) treePath(h string) string {
 
 // trees keeps parsed trees by hash. Versions share nearly all of them, so
 // reading the next version of a project reads only the trees that changed.
-var trees = &treeCache{m: map[string][]manifest.TreeEntry{}}
+var trees = newTreeCache(maxCachedEntries)
 
+// treeCache holds the trees used last, up to max entries in all (an entry
+// takes about 150 bytes): background work walking a big project's history
+// would otherwise keep every tree it read.
 type treeCache struct {
 	mu      sync.Mutex
-	m       map[string][]manifest.TreeEntry
+	max     int
+	m       map[string]*list.Element // of *cachedTree
+	order   *list.List               // used last at the front
 	entries int
 }
 
-// maxCachedEntries bounds the cache (a few hundred MB at most); past it the
-// cache starts over.
-const maxCachedEntries = 4_000_000
+type cachedTree struct {
+	hash    string
+	entries []manifest.TreeEntry
+}
+
+// maxCachedEntries bounds the cache at about 45 MB: the versions of a
+// project of a few hundred thousand files.
+const maxCachedEntries = 300_000
+
+func newTreeCache(max int) *treeCache {
+	return &treeCache{max: max, m: map[string]*list.Element{}, order: list.New()}
+}
 
 func (c *treeCache) get(h string) ([]manifest.TreeEntry, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	t, ok := c.m[h]
-	return t, ok
+	e, ok := c.m[h]
+	if !ok {
+		return nil, false
+	}
+	c.order.MoveToFront(e)
+	return e.Value.(*cachedTree).entries, true
 }
 
 func (c *treeCache) put(h string, t []manifest.TreeEntry) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if _, ok := c.m[h]; ok {
+	if _, ok := c.m[h]; ok || len(t) > c.max {
 		return
 	}
-	if c.entries+len(t) > maxCachedEntries {
-		c.m, c.entries = map[string][]manifest.TreeEntry{}, 0
-	}
-	c.m[h] = t
+	c.m[h] = c.order.PushFront(&cachedTree{h, t})
 	c.entries += len(t)
+	for c.entries > c.max {
+		last := c.order.Back()
+		old := c.order.Remove(last).(*cachedTree)
+		delete(c.m, old.hash)
+		c.entries -= len(old.entries)
+	}
 }
+
+func (c *treeCache) clear() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	clear(c.m)
+	c.order.Init()
+	c.entries = 0
+}
+
+// DropCaches lets go of the parsed trees, read again when needed: the app
+// calls it when it has gone to the tray.
+func DropCaches() { trees.clear() }
 
 // tree reads a tree stored here.
 func (r *Repo) tree(h string) ([]manifest.TreeEntry, error) {
@@ -254,4 +288,16 @@ func (r *Repo) fetchTrees(c remote.Backend, roots ...string) error {
 		level = next
 	}
 	return nil
+}
+
+// CacheSizes is how much the shared caches hold: tree entries and version
+// headers (for the app's memory report).
+func CacheSizes() (treeEntries, versionHeaders int) {
+	trees.mu.Lock()
+	treeEntries = trees.entries
+	trees.mu.Unlock()
+	headers.mu.Lock()
+	versionHeaders = len(headers.m)
+	headers.mu.Unlock()
+	return
 }

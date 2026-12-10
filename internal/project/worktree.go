@@ -1,15 +1,19 @@
 package project
 
 import (
+	"bufio"
 	"bytes"
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -174,6 +178,47 @@ func encodeIndex(entries map[string]indexEntry) []byte {
 		b = append(b, raw...)
 	}
 	return b
+}
+
+// findInIndex reads the index at path through for an entry with the
+// content raw (a hash's bytes) that ok accepts, holding only one entry at
+// a time.
+func findInIndex(path string, raw []byte, ok func(rel string, e indexEntry) bool) (string, indexEntry, bool) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", indexEntry{}, false
+	}
+	defer f.Close()
+	br := bufio.NewReaderSize(f, 64<<10)
+	magic := make([]byte, len(indexMagic))
+	if _, err := io.ReadFull(br, magic); err != nil || string(magic) != indexMagic {
+		return "", indexEntry{}, false
+	}
+	var rel []byte
+	var sum [sha256.Size]byte
+	for {
+		l, err := binary.ReadUvarint(br)
+		if err != nil || l > 1<<16 {
+			return "", indexEntry{}, false // the end, or damaged
+		}
+		rel = slices.Grow(rel[:0], int(l))[:l]
+		if _, err := io.ReadFull(br, rel); err != nil {
+			return "", indexEntry{}, false
+		}
+		size, err1 := binary.ReadVarint(br)
+		mtime, err2 := binary.ReadVarint(br)
+		objSize, err3 := binary.ReadVarint(br)
+		if _, err := io.ReadFull(br, sum[:]); err != nil || err1 != nil || err2 != nil || err3 != nil {
+			return "", indexEntry{}, false
+		}
+		if !bytes.Equal(sum[:], raw) {
+			continue
+		}
+		e := indexEntry{Size: size, Mtime: mtime, ObjSize: objSize, Hash: hex.EncodeToString(raw)}
+		if ok(string(rel), e) {
+			return string(rel), e, true
+		}
+	}
 }
 
 func decodeIndex(data []byte, into map[string]indexEntry) error {

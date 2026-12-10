@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/nonlabhq/r3v/internal/manifest"
 )
 
 // A version's change count is what its changes list (a move one change),
@@ -49,9 +47,7 @@ func TestChangeCounts(t *testing.T) {
 
 	forgetCounts()
 	os.RemoveAll(filepath.Join(r.CommonDir(), treesDir))
-	trees.mu.Lock()
-	trees.m, trees.entries = map[string][]manifest.TreeEntry{}, 0
-	trees.mu.Unlock()
+	trees.clear()
 	again, _ := Open(r.Root)
 	if kept := again.ChangeCounts(ids, 0); len(kept) != 3 || kept[third.ID] != 1 {
 		t.Fatalf("counted again, not read: %v", kept)
