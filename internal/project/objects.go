@@ -74,9 +74,11 @@ func (r *Repo) ForgetRemoteObjects() error {
 }
 
 // sourcesByHash maps contents found on this computer outside the object
-// store to a file holding them: external samples materialized in the cache,
-// and project files whose content is unchanged since they were hashed (not
-// sets: a relinked set's content differs from the version it came from).
+// store to a file that held them when it was hashed: external samples
+// materialized in the cache, and project files (not sets: a relinked set's
+// content differs from the version it came from). Only candidates: a file
+// counts once localCopy finds it unchanged since (looking at each of tens
+// of thousands of files up front took seconds, at every read of a version).
 func (r *Repo) sourcesByHash() map[string]string {
 	if r.sources != nil {
 		return r.sources
@@ -89,10 +91,8 @@ func (r *Repo) sourcesByHash() map[string]string {
 			continue
 		}
 		abs := r.Abs(rel)
-		if fi, err := os.Stat(abs); err == nil && fi.Size() == e.Size && fi.ModTime().UnixNano() == e.Mtime {
-			r.sources[e.Hash] = abs
-			r.stamps[abs] = stamp{e.Size, e.Mtime}
-		}
+		r.sources[e.Hash] = abs
+		r.stamps[abs] = stamp{e.Size, e.Mtime}
 	}
 	// The other copies' files too (workspaces, the main copy): checked when
 	// one is used, as each may have changed since its copy hashed it.
