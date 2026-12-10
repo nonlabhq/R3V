@@ -62,3 +62,28 @@ func TestPrefetchedState(t *testing.T) {
 		t.Errorf("State isn't the one read ahead (%v)", err)
 	}
 }
+
+// Gone to the tray, the app lets go of the parsed trees once; back in the
+// window they are kept.
+func TestTidyMemoryDropsTreesInTray(t *testing.T) {
+	r, err := project.Init(newSong(t), "yi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Snapshot("first"); err != nil {
+		t.Fatal(err)
+	}
+	project.DropCaches()
+	if _, err := r.Load(r.Head()); err != nil {
+		t.Fatal(err)
+	}
+	trees := func() int { n, _ := project.CacheSizes(); return n }
+	a := NewApp()
+	if a.tidyMemory(false) || trees() == 0 {
+		t.Fatalf("in the window: %d tree entries", trees())
+	}
+	a.setHidden(true)
+	if !a.tidyMemory(false) || trees() != 0 {
+		t.Fatalf("in the tray: %d tree entries", trees())
+	}
+}
