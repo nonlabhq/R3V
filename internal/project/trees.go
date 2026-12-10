@@ -255,3 +255,15 @@ func (r *Repo) fetchTrees(c remote.Backend, roots ...string) error {
 	}
 	return nil
 }
+
+// CacheSizes is how much the shared caches hold: tree entries and version
+// headers (for the app's memory report).
+func CacheSizes() (treeEntries, versionHeaders int) {
+	trees.mu.Lock()
+	treeEntries = trees.entries
+	trees.mu.Unlock()
+	headers.mu.Lock()
+	versionHeaders = len(headers.m)
+	headers.mu.Unlock()
+	return
+}

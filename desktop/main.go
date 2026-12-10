@@ -166,6 +166,11 @@ func Run() {
 
 	menu := app.NewMenu()
 	menu.Add("Open R3V").OnClick(func(*application.Context) { showWindow() })
+	menu.Add("Save memory report").OnClick(func(*application.Context) {
+		if err := svc.showMemoryReport(); err != nil {
+			log.Printf("memory report: %v", err)
+		}
+	})
 	menu.AddSeparator()
 	menu.Add("Quit").OnClick(func(*application.Context) {
 		svc.beforeQuit() // a downloaded update installs as R3V quits
