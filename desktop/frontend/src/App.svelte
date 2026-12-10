@@ -113,7 +113,7 @@
     if (!onboarding && !reloading && Date.now() - lastReload > 5000) reload();
   }
   $effect(() => {
-    const t = setInterval(reloadIfStale, 60000);
+    const t = setInterval(() => { if (!document.hidden) reloadIfStale(); }, 60000); // (minimised: when seen again)
     return () => clearInterval(t);
   });
 

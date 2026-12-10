@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  /** Where the graph's view is: its pan (px) and zoom. */
+  export type GraphView = { panX: number; panY: number; zoom: number };
+</script>
+
 <script lang="ts" generics="V extends GraphVersion">
   import { language, t, tn } from "./i18n";
   import { ago, titleOf } from "./text";
@@ -10,7 +15,7 @@
   import { collapse, segmentRuns, spanText, type Segment } from "./graphSegments";
   import { branchLabel, branchLane } from "./branches";
   import { portal } from "./portal";
-  import { tick, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
 
   // The project's version graph (the App's Overview, R3V Cloud's project
   // page): the branch graph (see branchGraph.ts), main
@@ -32,7 +37,7 @@
   // thousands moves as one of ten. What only the App has (your changes,
   // parked ones, what a card's buttons do) comes in through pending,
   // parked and the snippets: without them, the graph only shows and picks.
-  let { versions: allVersions, branches: allBranches, branch, head, incoming = new Set(), pending = 0, parked = [], selected, onselect, actions, parkedActions, reserve = 0, panelInset = 0, top: covered = 0, looks, milestones, onsettings, remember = "", archived = [] }: {
+  let { versions: allVersions, branches: allBranches, branch, head, incoming = new Set(), pending = 0, parked = [], selected, onselect, actions, parkedActions, reserve = 0, panelInset = 0, top: covered = 0, looks, milestones, onsettings, remember = "", archived = [], startView }: {
     versions: V[];
     branches: GraphBranch[];
     branch: string;    // the branch you are on
@@ -55,6 +60,9 @@
     // Branches put away: their lines say their names, faded (any other
     // branch gone says its key). Never picked, folded or listed.
     archived?: GraphBranch[];
+    // Where the view was (view() said it), to start there: the page coming
+    // back as it was. None: where you are, as the crosshair puts it.
+    startView?: GraphView;
   } = $props();
 
   // The filter (kept per project on this computer). Merged: branches whose
@@ -155,7 +163,8 @@
   // them out or packs them in; the dots, lines and labels keep their size.
   const ROW = 56, COL = 64, PAD = 24, LABEL_W = 180, LABEL_H = 36;
   // The view: pan (px on the screen) and zoom.
-  let panX = $state(0), panY = $state(0), zoom = $state(1);
+  const start = untrack(() => startView);
+  let panX = $state(start?.panX ?? 0), panY = $state(start?.panY ?? 0), zoom = $state(start?.zoom ?? 1);
   const ZOOM_MIN = 0.5, ZOOM_MAX = 2.5;
   let rowH = $derived(ROW * zoom), colW = $derived(COL * zoom);
   let flags = $derived.by(() => {
@@ -454,7 +463,11 @@
   }
   // Until you move it, the view follows the column's size (and the graph's),
   // where you are in sight, as the crosshair puts it.
-  let moved = false;
+  let moved = !!start;
+  /** Where the view is, once moved from the first view (startView takes it). */
+  export function view(): GraphView | undefined {
+    return moved ? { panX, panY, zoom } : undefined;
+  }
   $effect(() => {
     width; boxHeight; center; height; covered;
     if (!moved && width && boxHeight && (versions.length || pending)) home();

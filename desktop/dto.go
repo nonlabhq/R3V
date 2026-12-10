@@ -249,7 +249,11 @@ type State struct {
 	// TakenBack: versions here a teammate took back (Update takes them out).
 	TakenBack []Version `json:"takenBack"`
 	History   []Version `json:"history"`
-	Branches  []Branch  `json:"branches"`
+	// HistoryKey says which History this is (StateSince: the same one is
+	// not sent again, HistorySame says so and History is empty).
+	HistoryKey  string   `json:"historyKey"`
+	HistorySame bool     `json:"historySame"`
+	Branches    []Branch `json:"branches"`
 	// BranchNames: the team keeps branch names and colours: any
 	// name, renaming and colours are offered.
 	BranchNames bool `json:"branchNames"`

@@ -4070,6 +4070,13 @@ export class State {
      */
     "takenBack": Version[];
     "history": Version[];
+
+    /**
+     * HistoryKey says which History this is (StateSince: the same one is
+     * not sent again, HistorySame says so and History is empty).
+     */
+    "historyKey": string;
+    "historySame": boolean;
     "branches": Branch[];
 
     /**
@@ -4214,6 +4221,12 @@ export class State {
         if (!("history" in $$source)) {
             this["history"] = [];
         }
+        if (!("historyKey" in $$source)) {
+            this["historyKey"] = "";
+        }
+        if (!("historySame" in $$source)) {
+            this["historySame"] = false;
+        }
         if (!("branches" in $$source)) {
             this["branches"] = [];
         }
@@ -4267,10 +4280,10 @@ export class State {
         const $$createField28_0 = $$createType41;
         const $$createField29_0 = $$createType41;
         const $$createField30_0 = $$createType41;
-        const $$createField31_0 = $$createType9;
-        const $$createField33_0 = $$createType86;
-        const $$createField34_0 = $$createType88;
-        const $$createField35_0 = $$createType89;
+        const $$createField33_0 = $$createType9;
+        const $$createField35_0 = $$createType86;
+        const $$createField36_0 = $$createType88;
+        const $$createField37_0 = $$createType89;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("rules" in $$parsedSource) {
             $$parsedSource["rules"] = $$createField0_0($$parsedSource["rules"]);
@@ -4309,16 +4322,16 @@ export class State {
             $$parsedSource["history"] = $$createField30_0($$parsedSource["history"]);
         }
         if ("branches" in $$parsedSource) {
-            $$parsedSource["branches"] = $$createField31_0($$parsedSource["branches"]);
+            $$parsedSource["branches"] = $$createField33_0($$parsedSource["branches"]);
         }
         if ("branchGone" in $$parsedSource) {
-            $$parsedSource["branchGone"] = $$createField33_0($$parsedSource["branchGone"]);
+            $$parsedSource["branchGone"] = $$createField35_0($$parsedSource["branchGone"]);
         }
         if ("milestones" in $$parsedSource) {
-            $$parsedSource["milestones"] = $$createField34_0($$parsedSource["milestones"]);
+            $$parsedSource["milestones"] = $$createField36_0($$parsedSource["milestones"]);
         }
         if ("archivedNames" in $$parsedSource) {
-            $$parsedSource["archivedNames"] = $$createField35_0($$parsedSource["archivedNames"]);
+            $$parsedSource["archivedNames"] = $$createField37_0($$parsedSource["archivedNames"]);
         }
         return new State($$parsedSource as Partial<State>);
     }
@@ -4707,6 +4720,12 @@ export class TeamPart {
      * all branches, with the team's
      */
     "history": Version[];
+
+    /**
+     * see State.HistoryKey
+     */
+    "historyKey": string;
+    "historySame": boolean;
     "olderVersion": Version | null;
 
     /**
@@ -4770,6 +4789,12 @@ export class TeamPart {
         if (!("history" in $$source)) {
             this["history"] = [];
         }
+        if (!("historyKey" in $$source)) {
+            this["historyKey"] = "";
+        }
+        if (!("historySame" in $$source)) {
+            this["historySame"] = false;
+        }
         if (!("olderVersion" in $$source)) {
             this["olderVersion"] = null;
         }
@@ -4806,11 +4831,11 @@ export class TeamPart {
         const $$createField3_0 = $$createType41;
         const $$createField4_0 = $$createType41;
         const $$createField5_0 = $$createType41;
-        const $$createField6_0 = $$createType5;
-        const $$createField8_0 = $$createType94;
-        const $$createField10_0 = $$createType86;
-        const $$createField11_0 = $$createType89;
-        const $$createField12_0 = $$createType88;
+        const $$createField8_0 = $$createType5;
+        const $$createField10_0 = $$createType94;
+        const $$createField12_0 = $$createType86;
+        const $$createField13_0 = $$createType89;
+        const $$createField14_0 = $$createType88;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("branches" in $$parsedSource) {
             $$parsedSource["branches"] = $$createField2_0($$parsedSource["branches"]);
@@ -4825,19 +4850,19 @@ export class TeamPart {
             $$parsedSource["history"] = $$createField5_0($$parsedSource["history"]);
         }
         if ("olderVersion" in $$parsedSource) {
-            $$parsedSource["olderVersion"] = $$createField6_0($$parsedSource["olderVersion"]);
+            $$parsedSource["olderVersion"] = $$createField8_0($$parsedSource["olderVersion"]);
         }
         if ("capabilities" in $$parsedSource) {
-            $$parsedSource["capabilities"] = $$createField8_0($$parsedSource["capabilities"]);
+            $$parsedSource["capabilities"] = $$createField10_0($$parsedSource["capabilities"]);
         }
         if ("branchGone" in $$parsedSource) {
-            $$parsedSource["branchGone"] = $$createField10_0($$parsedSource["branchGone"]);
+            $$parsedSource["branchGone"] = $$createField12_0($$parsedSource["branchGone"]);
         }
         if ("archivedNames" in $$parsedSource) {
-            $$parsedSource["archivedNames"] = $$createField11_0($$parsedSource["archivedNames"]);
+            $$parsedSource["archivedNames"] = $$createField13_0($$parsedSource["archivedNames"]);
         }
         if ("milestones" in $$parsedSource) {
-            $$parsedSource["milestones"] = $$createField12_0($$parsedSource["milestones"]);
+            $$parsedSource["milestones"] = $$createField14_0($$parsedSource["milestones"]);
         }
         return new TeamPart($$parsedSource as Partial<TeamPart>);
     }

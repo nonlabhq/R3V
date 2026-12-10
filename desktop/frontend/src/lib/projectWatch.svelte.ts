@@ -4,8 +4,9 @@ import { api, type Progress } from "./api";
 // Keeps a project's page current while it's shown: call from a component's
 // setup. reload reads the project again; nothing is read while busy (an
 // action under way reads it when it's done).
-export function watchProject(root: () => string, busy: () => boolean, reload: () => void,
+export function watchProject(root: () => string, busy: () => boolean, load: () => void,
   onprogress: (p: Progress | null) => void) {
+  const reload = whileShown(load);
   // The team's side (new versions, branches) every minute...
   $effect(() => {
     const t = setInterval(() => { if (!busy()) reload(); }, 60000);
@@ -78,5 +79,26 @@ export function settler() {
       return true;
     }
     return false;
+  };
+}
+
+// whileShown is reload, put off while the page can't be seen (the window
+// minimised): once seen again it runs, once. Reading a big project every
+// few seconds for nobody costs memory and time.
+export function whileShown(reload: () => void): () => void {
+  let missed = false;
+  const seen = () => {
+    if (missed && !document.hidden) {
+      missed = false;
+      reload();
+    }
+  };
+  $effect(() => {
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  });
+  return () => {
+    if (document.hidden) missed = true;
+    else reload();
   };
 }

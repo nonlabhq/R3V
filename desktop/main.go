@@ -16,6 +16,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -36,8 +37,24 @@ func Run() {
 	ns := notifications.New()
 
 	var window *application.WebviewWindow
+	// In the tray, the window lets go of its page: the webview's memory
+	// (hundreds of MB with a big project open) goes with it. Shown again,
+	// the page comes back as it was (resume.svelte.ts), the project it shows
+	// read meanwhile (Prefetch).
+	var asleep atomic.Bool
+	asleep.Store(slices.Contains(os.Args[1:], backgroundFlag))
+	sleep := func() {
+		window.Hide()
+		if !asleep.Swap(true) {
+			window.SetURL(blankURL)
+		}
+	}
 	showWindow := func() {
 		if window != nil {
+			if asleep.Swap(false) {
+				svc.prefetch()
+				window.SetURL(windowURL())
+			}
 			window.Show()
 			window.Restore()
 			window.Focus()
@@ -113,7 +130,7 @@ func Run() {
 		// page, which keeps that corner clear for them (macChrome).
 		Frameless: !macChrome,
 		Mac:       application.MacWindow{TitleBar: application.MacTitleBarHidden},
-		URL:       windowURL(),
+		URL:       startURL(asleep.Load()),
 		// Started by Windows at sign-in: stay in the tray.
 		Hidden: slices.Contains(os.Args[1:], backgroundFlag),
 		// Files dropped from Explorer on the Files tab (data-file-drop-target).
@@ -125,7 +142,7 @@ func Run() {
 	// Closing the window keeps R3V running in the tray (the team watches keep
 	// watching); Quit is in the tray menu.
 	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		window.Hide()
+		sleep()
 		e.Cancel()
 	})
 
@@ -167,6 +184,17 @@ func Run() {
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// blankURL is the page of a window in the tray: none.
+const blankURL = "about:blank"
+
+// startURL: started in the tray, the window has no page until it's shown.
+func startURL(inTray bool) string {
+	if inTray {
+		return blankURL
+	}
+	return windowURL()
 }
 
 // macChrome: the window has the Mac's own buttons (close, minimise, zoom).

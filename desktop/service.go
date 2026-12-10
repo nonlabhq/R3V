@@ -2,6 +2,9 @@ package desktop
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -55,6 +58,10 @@ type App struct {
 	// by address: their stops. liveKeys: their keys' notices gathered.
 	teamLive map[string]func()
 	liveKeys liveKeys
+	// shown: the project the page read last (guarded by mu), read ahead
+	// (pre) as the window comes back from the tray.
+	shown string
+	pre   *prefetched
 }
 
 func NewApp() *App {
@@ -101,6 +108,7 @@ func (a *App) ServiceStartup(ctx context.Context, _ application.ServiceOptions) 
 		go a.shareSetups(ctx)
 		go a.backUpOnSchedule(ctx)
 		go a.preuploadOnSchedule(ctx)
+		go a.returnMemory(ctx)
 		if remote.HostedTeams {
 			a.resumeTeamMoves() // (a move finishing when R3V closed goes on)
 		}
@@ -479,6 +487,53 @@ func (a *App) ShowLogFolder() error { return shellOpen(logDir()) }
 // --- state ---
 
 func (a *App) State(root string) (*State, error) {
+	a.mu.Lock()
+	a.shown = root
+	p := a.pre
+	if p != nil && p.root == root {
+		a.pre = nil
+	}
+	a.mu.Unlock()
+	if p != nil && p.root == root {
+		<-p.done
+		if p.err == nil && time.Since(p.at) < prefetchFresh {
+			return p.st, nil
+		}
+	}
+	return a.state(root)
+}
+
+// prefetched is a project read ahead: as the window comes back from the
+// tray, while its page loads.
+type prefetched struct {
+	root string
+	done chan struct{}
+	st   *State
+	err  error
+	at   time.Time
+}
+
+// prefetchFresh: how long a project read ahead stands for reading it now.
+const prefetchFresh = 15 * time.Second
+
+// prefetch reads the project the page showed last, for its State as the
+// page comes back (the window shown from the tray).
+func (a *App) prefetch() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.shown == "" || (a.pre != nil && a.pre.root == a.shown) {
+		return
+	}
+	p := &prefetched{root: a.shown, done: make(chan struct{})}
+	a.pre = p
+	go func() {
+		defer close(p.done)
+		p.st, p.err = a.state(p.root)
+		p.at = time.Now()
+	}()
+}
+
+func (a *App) state(root string) (*State, error) {
 	sw := startWatch("State " + filepath.Base(root))
 	defer sw.done()
 	r, unlock, busy, err := a.openRead(root)
@@ -586,7 +641,7 @@ func (a *App) State(root string) (*State, error) {
 		return nil, err
 	}
 	sw.lap("log")
-	st.Branches, st.Incoming, st.TakenBack, st.History = part.Branches, part.Incoming, part.TakenBack, part.History
+	st.Branches, st.Incoming, st.TakenBack, st.History, st.HistoryKey = part.Branches, part.Incoming, part.TakenBack, part.History, part.HistoryKey
 	st.BranchNames = keepsBranchRecords(r)
 	st.Milestones, st.ArchivedNames = part.Milestones, part.ArchivedNames
 	if part.OlderVersion != nil {
@@ -604,8 +659,10 @@ type TeamPart struct {
 	Offline      string    `json:"offline"`
 	Branches     []Branch  `json:"branches"`
 	Incoming     []Version `json:"incoming"`
-	TakenBack    []Version `json:"takenBack"` // see State.TakenBack
-	History      []Version `json:"history"`   // all branches, with the team's
+	TakenBack    []Version `json:"takenBack"`  // see State.TakenBack
+	History      []Version `json:"history"`    // all branches, with the team's
+	HistoryKey   string    `json:"historyKey"` // see State.HistoryKey
+	HistorySame  bool      `json:"historySame"`
 	OlderVersion *Version  `json:"olderVersion"`
 	// Unshared: this branch has versions here and none on the team yet (the
 	// project was added and not shared).
@@ -727,6 +784,7 @@ func (a *App) teamPart(r *project.Repo, view *project.TeamView, fetchNames bool)
 		}
 	}
 	graphData(r, all, part.History)
+	part.HistoryKey = historyKey(part.History)
 	if notHere := r.MissingHere(all); len(notHere) > 0 {
 		for i := range part.History {
 			part.History[i].NotHere = notHere[part.History[i].ID]
@@ -1432,4 +1490,40 @@ func (a *App) UndoCommit(root, id, message string, resolutions map[string]string
 		return out, nil
 	}
 	return syncResult(res), nil
+}
+
+// StateSince is State for a page that has the history known by historyKey:
+// unchanged, it isn't sent again (HistorySame, History empty). A big
+// project's history is most of its state, read every few seconds.
+func (a *App) StateSince(root, historyKey string) (*State, error) {
+	st, err := a.State(root)
+	if err != nil || historyKey == "" || st.HistoryKey != historyKey {
+		return st, err
+	}
+	same := *st
+	same.History, same.HistorySame = []Version{}, true
+	return &same, nil
+}
+
+// TeamStateSince is TeamState as StateSince is State.
+func (a *App) TeamStateSince(root, historyKey string) (*TeamPart, error) {
+	part, err := a.TeamState(root)
+	if err != nil || historyKey == "" || part == nil || part.HistoryKey != historyKey {
+		return part, err
+	}
+	same := *part
+	same.History, same.HistorySame = []Version{}, true
+	return &same, nil
+}
+
+// historyKey tells one history from another: every field of every version
+// as the page gets it, hashed as it is written (never the whole JSON at
+// once).
+func historyKey(vs []Version) string {
+	h := sha256.New()
+	enc := json.NewEncoder(h)
+	for i := range vs {
+		enc.Encode(&vs[i])
+	}
+	return hex.EncodeToString(h.Sum(nil)[:12])
 }
