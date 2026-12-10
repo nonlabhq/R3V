@@ -2,6 +2,8 @@ package project
 
 import (
 	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -80,11 +82,10 @@ func (r *Repo) ForgetRemoteObjects() error {
 // counts once localCopy finds it unchanged since (looking at each of tens
 // of thousands of files up front took seconds, at every read of a version).
 func (r *Repo) sourcesByHash() map[string]string {
-	if r.sources != nil {
+	if r.gathered {
 		return r.sources
 	}
-	r.sources = map[string]string{}
-	r.stamps = map[string]stamp{}
+	r.sources, r.stamps, r.gathered = map[string]string{}, map[string]stamp{}, true
 	ix := r.loadIndex()
 	for rel, e := range ix.entries {
 		if isSet(rel) || (e.ObjSize != 0 && e.ObjSize != e.Size) {
@@ -136,7 +137,7 @@ func (r *Repo) localCopy(h string) string {
 	}
 	r.srcMu.Lock()
 	defer r.srcMu.Unlock()
-	p := r.sourcesByHash()[h]
+	p := r.sourceOf(h)
 	if p == "" {
 		return ""
 	}
@@ -150,6 +151,66 @@ func (r *Repo) localCopy(h string) string {
 		return ""
 	}
 	return p
+}
+
+// quickLookups: a step that looks up a few contents (a file shown, two
+// versions of it compared) finds each by reading the indexes through,
+// keeping nothing; past that they are all gathered in a table once
+// (sourcesByHash). A big project's indexes take hundreds of MB as tables,
+// and a Repo is opened for each such step.
+const quickLookups = 4
+
+// sourceOf is sourcesByHash()[h], from the table or found on its own
+// (srcMu held).
+func (r *Repo) sourceOf(h string) string {
+	if p, ok := r.sources[h]; ok || r.gathered {
+		return p
+	}
+	if r.lookups >= quickLookups {
+		return r.sourcesByHash()[h]
+	}
+	r.lookups++
+	p, st, ok := r.findSource(h)
+	if !ok {
+		return ""
+	}
+	if r.sources == nil {
+		r.sources, r.stamps = map[string]string{}, map[string]stamp{}
+	}
+	r.sources[h] = p
+	if st != nil {
+		r.stamps[p] = *st
+	}
+	return p
+}
+
+// findSource finds what sourcesByHash would map h to, reading this copy's
+// index, the external samples, then the other copies' indexes, until one
+// has it. A project file comes with its stamp.
+func (r *Repo) findSource(h string) (string, *stamp, bool) {
+	raw, err := hex.DecodeString(h)
+	if err != nil || len(raw) != sha256.Size {
+		return "", nil, false
+	}
+	usable := func(rel string, e indexEntry) bool {
+		return !isSet(rel) && (e.ObjSize == 0 || e.ObjSize == e.Size)
+	}
+	if rel, e, ok := findInIndex(filepath.Join(r.Dir, indexFile), raw, usable); ok {
+		return r.Abs(rel), &stamp{e.Size, e.Mtime}, true
+	}
+	if files, err := os.ReadDir(filepath.Join(r.Dir, externalDir, h)); err == nil {
+		for _, f := range files {
+			if f.Type().IsRegular() {
+				return filepath.Join(r.Dir, externalDir, h, f.Name()), nil, true
+			}
+		}
+	}
+	for _, o := range r.otherCopies() {
+		if rel, e, ok := findInIndex(filepath.Join(o.Dir, indexFile), raw, usable); ok {
+			return o.Abs(rel), &stamp{e.Size, e.Mtime}, true
+		}
+	}
+	return "", nil, false
 }
 
 // copyHere is a local copy of h, downloading it from the team when there is
@@ -399,7 +460,7 @@ func (r *Repo) PruneObjects() (int64, error) {
 			}
 		}
 	}
-	r.sources = nil
+	r.sources, r.gathered = nil, false
 	r.tidyChunkLists()
 	return freed, nil
 }

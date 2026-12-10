@@ -99,6 +99,12 @@ type Repo struct {
 	pinned  map[string]string // contents a step keeps outside the store (see pin)
 	prof    *profile.Profile  // the project's rules (Profile)
 	profErr error
+
+	// gathered: sources holds every candidate, not only those looked up
+	// one by one (lookups of them so far, see sourceOf).
+	gathered bool
+	lookups  int
+
 	// agentLocking: what locks between workspaces (AgentLocking), once read.
 	agentLocking *profile.Locking
 	// RestoreDeleted: the next share may bring the project back to its team,
