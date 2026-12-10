@@ -41,6 +41,10 @@ beforeEach(() => {
   ROOT = `C:/Projects/P${++n}`; // the state cache is per root
   api.SampleSpots.mockResolvedValue([]);
   api.CommitWarnings.mockResolvedValue([]);
+  // (the page reads with the history it has: these tests give whole states)
+  const call = (f: unknown, r: string) => (f as (r: string) => Promise<unknown>)(r);
+  api.StateSince.mockImplementation((r: string) => call(api.State, r));
+  api.TeamStateSince.mockImplementation((r: string) => call(api.TeamState, r));
 });
 afterEach(() => cleanup());
 
@@ -975,5 +979,24 @@ describe("ProjectView: review fixes", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByText("team storage not reachable")).toBeNull();
     expect(screen.getByText("No file changes.")).toBeTruthy();
+  });
+});
+
+describe("ProjectView: the history once", () => {
+  it("keeps the history it has when the state says it's the same", async () => {
+    const history = [version("h2", "v2", { author: "Yi", parents: ["h1"] }), version("h1", "v1", { author: "Yi", parents: [] })];
+    await show({ history, historyKey: "k1" });
+    await waitFor(() => expect(api.StateSince).toHaveBeenCalled());
+    // read again: the same history, not sent
+    api.StateSince.mockResolvedValue(state({ history: [], historyKey: "k1", historySame: true }));
+    const now = Date.now;
+    Date.now = () => now() + 10_000; // (past the reads' pause)
+    try {
+      await fireEvent(window, new Event("focus"));
+      await waitFor(() => expect(api.StateSince).toHaveBeenLastCalledWith(ROOT, "k1"));
+    } finally {
+      Date.now = now;
+    }
+    expect(await screen.findAllByText("v1")).not.toHaveLength(0); // (still there: the version you are on)
   });
 });

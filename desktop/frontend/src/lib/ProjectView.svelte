@@ -7,7 +7,7 @@
   import { appIconFor } from "$shared/appIcons";
   import { toast } from "./notify.svelte";
   import { holderName, loadLocks, watchLocks } from "./locks.svelte";
-  import { watchProject } from "./projectWatch.svelte";
+  import { watchProject, whileShown } from "./projectWatch.svelte";
   import { queue, cancelling, cancelSave } from "./preupload.svelte";
   import { resetChangesView } from "$shared/changesview.svelte";
   import { cachedState, rememberState } from "./stateCache";
@@ -26,7 +26,8 @@
   import CombineDialog from "./CombineDialog.svelte";
   import ProgressBar from "./ProgressBar.svelte";
   import History from "./History.svelte";
-  import VersionGraph from "$shared/VersionGraph.svelte";
+  import VersionGraph, { type GraphView } from "$shared/VersionGraph.svelte";
+  import { leaving as leaveWith, resumed } from "./resume";
   import BranchMenu from "./BranchMenu.svelte";
   import BranchSettings from "./BranchSettings.svelte";
   import MilestoneDialog from "./MilestoneDialog.svelte";
@@ -184,7 +185,10 @@
     loadedAt = Date.now();
     let local: State;
     try {
-      local = (await api.State(r))!;
+      // (the history only when it changed: most of a big project's state)
+      const known = untrack(() => (st?.root === r ? st : null)); // (not what the load's effect follows)
+      local = (await api.StateSince(r, known?.historyKey ?? ""))!;
+      if (local.historySame && known) local = { ...local, history: known.history } as State;
       // Until the team answers (TeamState), what it said last stays when
       // nothing changed here (same version, same branch): otherwise banners
       // that depend on it (not shared yet, new versions) would blink at each
@@ -206,9 +210,9 @@
     if (!local.remoteUrl || teamLoading) return;
     teamLoading = true;
     try {
-      const t = await api.TeamState(r);
+      const t = await api.TeamStateSince(r, st?.root === r ? st.historyKey : "");
       if (t && st?.root === r) {
-        st = { ...st, ...t, teamChecked: true } as State;
+        st = { ...st, ...t, ...(t.historySame ? { history: st.history } : {}), teamChecked: true } as State;
         rememberState(st);
       }
     } catch {
@@ -218,9 +222,15 @@
     }
   }
 
+  // (the team's news while minimised: read once the window is seen again)
+  const loadShown = whileShown(() => load());
+  let lastKey = untrack(() => refreshKey);
   $effect(() => {
-    root; refreshKey;
-    load();
+    root;
+    const k = refreshKey;
+    if (k === lastKey) return void load();
+    lastKey = k;
+    loadShown();
   });
 
   // How the team's members show on the history (a team that keeps
@@ -346,7 +356,16 @@
   let incomingIds = $derived(new Set(st?.incoming.map((v) => v.id) ?? []));
   // Overview: what is picked in the graph ("pending": your changes); by
   // default your changes when there are some, else the version you're on.
-  let graphPick = $state("");
+  // (the version picked and the graph's view, as the page left them: back from the tray)
+  let graphPick = $state(resumed<string>(`pick:${untrack(() => root)}`) ?? "");
+  let graphRef = $state<ReturnType<typeof VersionGraph>>();
+  const graphStart = resumed<GraphView>(`graph:${untrack(() => root)}`);
+  $effect(() => {
+    const r = root;
+    const offPick = leaveWith(`pick:${r}`, () => graphPick || undefined);
+    const offGraph = leaveWith(`graph:${r}`, () => graphRef?.view());
+    return () => { offPick(); offGraph(); };
+  });
   // A version an r3v:// link asked for: picked in the graph (links.svelte.ts).
   $effect(() => {
     if (!st || !linkPick.version || entry?.id !== linkPick.project) return;
@@ -1208,7 +1227,7 @@
                 <button class="danger-act" onclick={() => (discardingParked = p)}>{t("Discard")}</button>
               {/if}
             {/snippet}
-            <VersionGraph actions={cardActions} versions={st.history} branches={st.branches.map((b) => ({ name: b.name, latest: b.latest?.id ?? "", label: b.label, color: b.color, parent: b.parent, kind: b.kind }))}
+            <VersionGraph bind:this={graphRef} startView={graphStart} actions={cardActions} versions={st.history} branches={st.branches.map((b) => ({ name: b.name, latest: b.latest?.id ?? "", label: b.label, color: b.color, parent: b.parent, kind: b.kind }))}
               branch={st.branch} head={st.head} incoming={incomingIds} {looks} milestones={st.milestones ?? []} archived={(st.archivedNames ?? []).map((b) => ({ name: b.name, latest: "", label: b.label, color: b.color }))}
               onsettings={st.branchNames ? (key) => (branchSettings = key) : undefined}
               pending={st.changes.length} selected={shown} onselect={(id) => (graphPick = id)}

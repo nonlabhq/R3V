@@ -1675,6 +1675,17 @@ export function State(root: string): $CancellablePromise<$models.State | null> {
 }
 
 /**
+ * StateSince is State for a page that has the history known by historyKey:
+ * unchanged, it isn't sent again (HistorySame, History empty). A big
+ * project's history is most of its state, read every few seconds.
+ */
+export function StateSince(root: string, historyKey: string): $CancellablePromise<$models.State | null> {
+    return $Call.ByID(1490069764, root, historyKey).then(($result: any) => {
+        return $$createType59($result);
+    });
+}
+
+/**
  * StepBack puts the files as at step n of a session; the files as they are
  * become a step first. Refused while Live has a set of the project open
  * (unless force).
@@ -1820,6 +1831,15 @@ export function TeamProjectsHere(teamID: string): $CancellablePromise<$models.Fo
  */
 export function TeamState(root: string): $CancellablePromise<$models.TeamPart | null> {
     return $Call.ByID(132829061, root).then(($result: any) => {
+        return $$createType122($result);
+    });
+}
+
+/**
+ * TeamStateSince is TeamState as StateSince is State.
+ */
+export function TeamStateSince(root: string, historyKey: string): $CancellablePromise<$models.TeamPart | null> {
+    return $Call.ByID(1613380861, root, historyKey).then(($result: any) => {
         return $$createType122($result);
     });
 }

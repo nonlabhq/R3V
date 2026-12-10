@@ -4,6 +4,8 @@
   import { api, errorText, previewURL, type MemberLook, type ProjectFile, type State, type Version } from "./api";
   import type { IgnoreOption } from "../../bindings/github.com/nonlabhq/r3v/desktop/models";
   import { toast } from "./notify.svelte";
+  import { leaving, resumed } from "./resume";
+  import { untrack } from "svelte";
   import { onDroppedFiles, clearDropMarks } from "./filedrop";
   import FilePanel from "./FilePanel.svelte";
   import ConvertDialog from "./ConvertDialog.svelte";
@@ -80,8 +82,11 @@
 
   // What the explorer shows: the folder, the files picked (kept here too:
   // a copy, a rename, a conversion picks what it made).
-  let dir = $state("");
-  let sel = $state<Selection>({ picked: [], anchor: "" });
+  // (as the page left them: back from the tray)
+  const back = resumed<{ dir: string; picked: string[] }>(`files:${untrack(() => root)}`);
+  let dir = $state(back?.dir ?? "");
+  let sel = $state<Selection>({ picked: back?.picked ?? [], anchor: back?.picked?.[0] ?? "" });
+  $effect(() => leaving(`files:${root}`, () => ({ dir, picked: sel.picked })));
   let renameAsk = $state<{ path: string; dir: boolean } | null>(null);
   function pickDir(d: string) {
     if (d !== dir) { dir = d; sel = { picked: [], anchor: "" }; }
