@@ -10,9 +10,14 @@ export function setImageMode(m: "side" | "slider") {
   write("r3v.compareMode", m);
 }
 
-// Markdown notes: as they read, or as text.
-export const mdLook = $state({ text: read("r3v.mdText") === "1" });
+// Markdown notes: as they read, or as text; their changes line by line, or
+// read with what changed marked (read).
+export const mdLook = $state({ text: read("r3v.mdText") === "1", read: read("r3v.mdRead") === "1" });
 export function setMdText(on: boolean) {
   mdLook.text = on;
   write("r3v.mdText", on ? "1" : "0");
+}
+export function setMdRead(on: boolean) {
+  mdLook.read = on;
+  write("r3v.mdRead", on ? "1" : "0");
 }

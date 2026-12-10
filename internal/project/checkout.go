@@ -105,7 +105,7 @@ func (r *Repo) putFiles(m *Manifest, head, switching string) ([]string, error) {
 	}
 	for _, f := range m.Files {
 		if have[f.Path] != f.Hash && !r.Store.Has(f.Hash) {
-			if src := r.sourcesByHash()[f.Hash]; overwritten[src] {
+			if src := r.localCopy(f.Hash); overwritten[src] {
 				if _, _, err := r.Store.PutFile(src); err != nil {
 					return nil, err
 				}
@@ -535,5 +535,5 @@ func (r *Repo) cacheHash(p string) (string, bool) {
 		return "", false
 	}
 	hash, _, ok := strings.Cut(p[i+len(marker):], "/")
-	return hash, ok && (r.Store.Has(hash) || r.remoteOnly()[hash] || r.sourcesByHash()[hash] != "")
+	return hash, ok && (r.remoteOnly()[hash] || r.localCopy(hash) != "")
 }
