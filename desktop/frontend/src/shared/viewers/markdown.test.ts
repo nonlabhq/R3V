@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderMarkdown as md } from "./markdown";
+import { markdownBlocks, renderMarkdown as md, renderMarkdownChanges, sameBlocks } from "./markdown";
 
 describe("markdown", () => {
   it("never lets HTML or script links through", () => {
@@ -39,5 +39,33 @@ describe("markdown", () => {
     expect(md("- [x] vocals\n- [ ] master")).toBe('<ul><li class="task"><input type="checkbox" disabled checked> vocals</li><li class="task"><input type="checkbox" disabled> master</li></ul>');
     expect(md("| Track | Gain |\n|---|---:|\n| Bass | -3 |")).toBe(
       "<table><thead><tr><th>Track</th><th>Gain</th></tr></thead><tbody><tr><td>Bass</td><td>-3</td></tr></tbody></table>");
+  });
+});
+
+describe("markdown changes", () => {
+  const labels = { before: "Before", removed: "Removed" };
+
+  it("splits a note into its blocks, each with its own source", () => {
+    expect(markdownBlocks("# Title\n\nOne\ntwo\n\n- a\n- b\n").map((b) => b.key)).toEqual(["# Title", "One\ntwo", "- a\n- b"]);
+  });
+
+  it("finds the blocks two notes share, in order", () => {
+    expect(sameBlocks(["a", "b", "c", "d"], ["a", "x", "c", "d", "e"])).toEqual([[0, 0], [2, 2], [3, 3]]);
+    expect(sameBlocks([], ["a"])).toEqual([]);
+  });
+
+  it("marks what came, what changed (what it was folded under it) and what went", () => {
+    const before = "# Mix notes\n\nKick too loud.\n\nOld idea.\n\nThe end.";
+    const now = "# Mix notes\n\nKick fixed.\n\nThe end.\n\nNew part.";
+    const html = renderMarkdownChanges(now, before, labels);
+    expect(html).toContain("<h1>Mix notes</h1>\n<div"); // (as it was: no mark)
+    expect(html).toContain('<div class="md-chg md-changed"><p>Kick fixed.</p><details class="md-was"><summary>Before</summary><p>Kick too loud.</p>\n<p>Old idea.</p></details></div>');
+    expect(html).toContain('<div class="md-chg md-added"><p>New part.</p></div>');
+    expect(renderMarkdownChanges("# A", "# A\n\nGone now.", labels))
+      .toBe('<h1>A</h1>\n<details class="md-chg md-removed"><summary>Removed · Gone now.</summary><p>Gone now.</p></details>');
+  });
+
+  it("escapes what it folds, as the rest", () => {
+    expect(renderMarkdownChanges("x", "<b>y</b>", { before: "<i>", removed: "R" })).not.toMatch(/<b>|<i>/);
   });
 });

@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import MarkdownViewer from "./MarkdownViewer.svelte";
 import type { FileSource } from "./source";
-import { setMdText } from "./settings.svelte";
+import { setMdRead, setMdText } from "./settings.svelte";
 
-afterEach(() => { cleanup(); setMdText(false); localStorage.clear(); });
+afterEach(() => { cleanup(); setMdText(false); setMdRead(false); localStorage.clear(); });
 
 const file = { path: "README.md", size: 10 };
 const side = { path: "README.md", version: "", label: "Now" };
@@ -41,5 +41,20 @@ describe("MarkdownViewer", () => {
     expect(source.open).toHaveBeenCalledWith("docs/media/a.png", "v1");
     unmount();
     expect(closed).toContain("docs/media/a.png");
+  });
+  it("shows a version's changes as text, or read with what changed marked", async () => {
+    const texts: Record<string, string[]> = { v2: ["# Notes", "", "Kick fixed."], v1: ["# Notes", "", "Kick too loud."] };
+    const source: FileSource = {
+      open: vi.fn(async () => { throw new Error("not read as bytes here"); }),
+      text: vi.fn(async (_: string, v: string) => ({ text: true, tooBig: false, truncated: false, lines: texts[v] })),
+      diff: vi.fn(async () => ({ text: true, tooBig: false, truncated: false, added: 1, removed: 1, hunks: [] })),
+    };
+    const { container } = render(MarkdownViewer, { source, file, a: { ...side, version: "v2" }, b: { ...side, version: "v1", label: "Before" }, compare: true });
+    expect(screen.getByRole("button", { name: "Changes" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("heading", { name: "Notes" })).toBeNull(); // (line by line first)
+    await fireEvent.click(screen.getByRole("button", { name: "Read" }));
+    expect(await screen.findByRole("heading", { name: "Notes" })).toBeTruthy();
+    await waitFor(() => expect(container.querySelector(".md-changed")?.textContent).toContain("Kick fixed."));
+    expect(localStorage.getItem("r3v.mdRead")).toBe("1");
   });
 });

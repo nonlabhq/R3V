@@ -1,28 +1,34 @@
 <script lang="ts">
   import { t } from "../i18n";
   import TextViewer from "./TextViewer.svelte";
-  import { renderMarkdown } from "./markdown";
-  import { mdLook, setMdText } from "./settings.svelte";
+  import { renderMarkdown, renderMarkdownChanges } from "./markdown";
+  import { mdLook, setMdRead, setMdText } from "./settings.svelte";
   import { dirOf, type OpenedFile, type ViewerProps } from "./source";
   import { textOf } from "./text";
 
   // Markdown notes (README, mix notes, a devlog…): as they read, the
   // project's pictures and videos they name shown in them (as in the same
-  // version); or as text; their changes line by line, as text.
+  // version); or as text. Their changes: line by line, as text, or read,
+  // what changed marked block by block (added, changed, removed).
   let props: ViewerProps = $props();
   let side = $derived(props.a ?? props.b);
   let html = $state("");
   let error = $state("");
   let article = $state<HTMLElement>();
+  // (changes read: as it is now, against before; a note just made or gone, as it is)
+  let reading = $derived(props.compare && mdLook.read);
   $effect(() => {
-    const s = side, src = props.source;
-    if (props.compare || mdLook.text || !s) return;
+    const s = side, src = props.source, before = props.compare ? props.b : null, marked = reading && !!props.a && !!before;
+    if ((props.compare && !reading) || (!props.compare && mdLook.text) || !s) return;
     error = "";
-    (src.text ? src.text(s.path, s.version) : textOf(src, s.path, s.version)).then((c) => {
+    const read = (x: typeof s) => (src.text ? src.text(x.path, x.version) : textOf(src, x.path, x.version));
+    Promise.all([read(s), marked ? read(before!) : null]).then(([c, was]) => {
       if (side !== s) return;
       if (!c?.text) { html = ""; error = c?.tooBig ? t("Too big to show here.") : t("Not a text file."); return; }
-      const dir = dirOf(s.path).replace(/\/$/, "");
-      html = renderMarkdown(c.lines.join("\n"), { dir, url: (path) => src.urlOf?.(path, s.version) ?? "" });
+      const files = { dir: dirOf(s.path).replace(/\/$/, ""), url: (path: string) => src.urlOf?.(path, s.version) ?? "" };
+      html = marked && was?.text
+        ? renderMarkdownChanges(c.lines.join("\n"), was.lines.join("\n"), { before: t("Before"), removed: t("Removed") }, files)
+        : renderMarkdown(c.lines.join("\n"), files);
     })
       .catch((e) => { if (side === s) error = String(e?.message ?? e); });
   });
@@ -55,7 +61,21 @@
 </script>
 
 {#if props.compare}
-  <TextViewer {...props} />
+  <div class="md-view">
+    <div class="look" role="group" aria-label={t("Display")}>
+      <button class:on={!mdLook.read} aria-pressed={!mdLook.read} onclick={() => setMdRead(false)}>{t("Changes")}</button>
+      <button class:on={mdLook.read} aria-pressed={mdLook.read} onclick={() => setMdRead(true)}>{t("Read")}</button>
+    </div>
+    {#if !mdLook.read}
+      <TextViewer {...props} />
+    {:else if error}
+      <p class="muted">{error}</p>
+    {:else}
+      <!-- (escaped and made from a few tags only: see markdown.ts) -->
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+      <article class="md" bind:this={article} onclick={click}>{@html html}</article>
+    {/if}
+  </div>
 {:else}
   <div class="md-view">
     <div class="look" role="group" aria-label={t("Display")}>
@@ -102,4 +122,17 @@
   .md :global(.media img), .md :global(.media video) { display: block; max-width: 100%; max-height: 480px; border-radius: var(--radius);
     background: var(--bg-sunken); }
   .md :global(.media img) { color: var(--faint); font-size: var(--fs-sm); } /* (its words, when it can't be read) */
+  /* What changed, read: a bar beside each block that came or changed; what
+     went, folded where it was. */
+  .md :global(.md-chg) { position: relative; margin: 0 0 var(--sp-10) calc(var(--sp-10) * -1); padding-left: var(--sp-10);
+    border-left: 3px solid var(--c); }
+  .md :global(.md-added) { --c: var(--change-added); }
+  .md :global(.md-changed) { --c: var(--change-changed); }
+  .md :global(.md-removed) { --c: var(--change-deleted); color: var(--muted); }
+  .md :global(.md-chg > :last-child) { margin-bottom: 0; }
+  .md :global(details summary) { cursor: pointer; font-size: var(--fs-sm); color: var(--faint); }
+  .md :global(.md-was) { margin-top: var(--sp-6); }
+  .md :global(.md-was[open]), .md :global(.md-removed[open]) { color: var(--muted); }
+  .md :global(.md-was > :not(summary)), .md :global(.md-removed > :not(summary)) { opacity: .75; text-decoration: line-through;
+    text-decoration-color: var(--change-deleted); }
 </style>

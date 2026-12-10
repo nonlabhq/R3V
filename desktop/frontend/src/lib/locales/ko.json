@@ -2047,5 +2047,7 @@
 "Last exported {when} to {folder}. Again adds what's new.": "{when}에 {folder}(으)로 내보냈습니다. 다시 내보내면 새 내용이 추가됩니다.",
 "The whole history as commits, branches and tags, e.g. to put it on GitHub.": "전체 기록을 커밋, 브랜치, 태그로 기록합니다(예: GitHub에 올리기).",
 "Export again": "다시 내보내기",
-"Only one branch's line, each merge one commit:": "한 브랜치의 주 흐름만, 병합마다 커밋 하나:"
+"Only one branch's line, each merge one commit:": "한 브랜치의 주 흐름만, 병합마다 커밋 하나:",
+"Removed": "삭제됨",
+"Read": "읽기"
 }
