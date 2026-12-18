@@ -8,7 +8,10 @@
 // (Requests). Like the service, a member's record (members/<id>.json) is
 // written only by that member or an admin, and a project deleted (its
 // project.json deleted) is kept out of everyone's reach until an admin
-// restores it (POST …/projects/<pid>/restore).
+// restores it (POST …/projects/<pid>/restore). Storage cleanup's calls
+// (a project's contents listed, copied to and from its trash, deleted) are
+// owners' and admins' only, as are the team's gc/ keys but for the leases
+// anyone writes; SetClock sets the time writes are stamped with.
 package cloudtest
 
 import (
@@ -18,6 +21,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -52,10 +56,55 @@ type Fake struct {
 	PageKeys, ReadBytes int
 
 	requests map[string]int
+	kv       map[string][]byte
 	events   []map[string]any
 	deleted  map[string]bool // projects deleted, kept to restore
 	// EventsDays: the days the last /events asked for.
 	EventsDays string
+	// Failing: the service answers 500 to the requests it names (as
+	// Requests names them), while it says so.
+	Failing func(what string) bool
+
+	clock    func() time.Time
+	modified map[string]time.Time // when each key was written
+}
+
+// SetClock sets the time writes are stamped with from now on (nil: the
+// time it is), as listings tell it.
+func (f *Fake) SetClock(clock func() time.Time) {
+	f.mu.Lock()
+	f.clock = clock
+	f.mu.Unlock()
+}
+
+// now is the time a write is stamped with (f.mu held).
+func (f *Fake) now() time.Time {
+	if f.clock != nil {
+		return f.clock()
+	}
+	return time.Now()
+}
+
+// Has says whether the team's storage has key (contents or not).
+func (f *Fake) Has(key string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	_, ok := f.kv[key]
+	return ok
+}
+
+// Keys lists the keys under prefix, in order.
+func (f *Fake) Keys(prefix string) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []string
+	for k := range f.kv {
+		if strings.HasPrefix(k, prefix) {
+			out = append(out, k)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // Requests counts the requests to the service by what they were ("GET
@@ -134,8 +183,9 @@ func New(t testing.TB) string { return NewFake(t).Address }
 func NewFake(t testing.TB) *Fake {
 	t.Helper()
 	f := &Fake{members: map[string]member{"token": {id: Owner, admin: true}}, locks: map[string]map[string]*lock{},
-		BranchBodies: map[string]int{}, requests: map[string]int{}, deleted: map[string]bool{}}
-	kv := map[string][]byte{}
+		BranchBodies: map[string]int{}, requests: map[string]int{}, deleted: map[string]bool{}, modified: map[string]time.Time{},
+		kv: map[string][]byte{}}
+	kv := f.kv
 	tags := map[string]int{}
 	n := 0
 	var srv *httptest.Server
@@ -160,6 +210,7 @@ func NewFake(t testing.TB) *Fake {
 					return
 				}
 				kv[key] = body
+				f.modified[key] = f.now()
 				return
 			}
 			data, there := kv[key]
@@ -203,6 +254,10 @@ func NewFake(t testing.TB) *Fake {
 			return
 		}
 		f.requests[what(r.Method, rest, r.URL.Query())]++
+		if f.Failing != nil && f.Failing(what(r.Method, rest, r.URL.Query())) {
+			w.WriteHeader(500)
+			return
+		}
 		old := f.Old.Load()
 		switch {
 		case rest == "/keys/read" && r.Method == "POST":
@@ -230,10 +285,16 @@ func NewFake(t testing.TB) *Fake {
 				return
 			}
 			json.NewEncoder(w).Encode(map[string]any{"items": []any{}, "more": false})
+		case rest == "/keys" && !me.admin && gcAdmins("GET", r.URL.Query().Get("prefix")+"x"):
+			w.WriteHeader(403)
 		case rest == "/keys" && r.URL.Query().Get("values") == "1" && !old:
 			f.listValues(w, r.URL.Query(), kv, tags)
 		case strings.HasPrefix(rest, "/keys/"):
 			k, _ := url.PathUnescape(strings.TrimPrefix(rest, "/keys/"))
+			if !me.admin && gcAdmins(r.Method, k) {
+				w.WriteHeader(403)
+				return
+			}
 			data, there := kv[k]
 			tag := fmt.Sprintf(`"%d"`, tags[k])
 			if pid := projectOf(k); f.deleted[pid] {
@@ -283,6 +344,7 @@ func NewFake(t testing.TB) *Fake {
 					defer f.freeShared(pid, me.id, changed)
 				}
 				kv[k] = body
+				f.modified[k] = f.now()
 				n++
 				tags[k] = n
 			case "DELETE":
@@ -311,7 +373,7 @@ func NewFake(t testing.TB) *Fake {
 				More  bool   `json:"more"`
 			}{Items: []item{}}
 			for _, k := range keys {
-				out.Items = append(out.Items, item{k, int64(len(kv[k])), time.Now().UTC().Format(time.RFC3339)})
+				out.Items = append(out.Items, item{k, int64(len(kv[k])), f.modified[k].UTC().Format(time.RFC3339)})
 			}
 			json.NewEncoder(w).Encode(out)
 		case rest == "/folders":
@@ -340,6 +402,8 @@ func NewFake(t testing.TB) *Fake {
 			}
 		case strings.HasPrefix(rest, "/projects/") && f.deleted[strings.SplitN(strings.TrimPrefix(rest, "/projects/"), "/", 2)[0]]:
 			w.WriteHeader(404) // a deleted project's contents and locks: out of reach
+		case strings.HasPrefix(rest, "/projects/") && strings.Contains(rest, "/contents"):
+			f.contentsCall(w, r, kv, rest, body, me)
 		case strings.HasSuffix(rest, "/urls"):
 			pid := strings.TrimSuffix(strings.TrimPrefix(rest, "/projects/"), "/urls")
 			var req struct {
@@ -417,6 +481,96 @@ func projectOf(k string) string {
 // adminsOnly: team-level keys only owners and admins write, as the
 // service has it (the archived projects' record, the sections).
 func adminsOnly(k string) bool { return k == "archived.json" || k == "sections.json" }
+
+// gcAdmins: the team's cleanup keys (gc/), owners' and admins' but for
+// writing and deleting a lease (gc/leases/), which anyone who writes does.
+func gcAdmins(method, k string) bool {
+	if !strings.HasPrefix(k, "gc/") {
+		return false
+	}
+	return !strings.HasPrefix(k, "gc/leases/") || method == "GET" || method == "HEAD"
+}
+
+// cleanupContent: the keys of a project's contents, as the service checks
+// them (relative to the project).
+var cleanupContent = regexp.MustCompile(`^(objects/[0-9a-f]{2}/[0-9a-f]{62}|chunked/[0-9a-f]{64}|snapshots/[0-9a-f]{64}\.json)$`)
+
+// contentsCall answers storage cleanup's calls, owners' and admins' only:
+// GET …/projects/<pid>/contents?after= (its contents and trash, keys
+// relative to it, PageKeys or 1000 a page), POST …/contents/copy {src, dst}
+// and …/contents/delete {keys}.
+func (f *Fake) contentsCall(w http.ResponseWriter, r *http.Request, kv map[string][]byte, rest string, body []byte, me member) {
+	pid, tail, _ := strings.Cut(strings.TrimPrefix(rest, "/projects/"), "/contents")
+	if !me.admin {
+		w.WriteHeader(403)
+		json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"code": "forbidden", "message": "Storage cleanup is for owners and admins."}})
+		return
+	}
+	if _, ok := kv["projects/"+pid+"/project.json"]; !ok {
+		w.WriteHeader(404)
+		return
+	}
+	base := "projects/" + pid + "/"
+	ok := func(k string) bool { return cleanupContent.MatchString(k) || strings.HasPrefix(k, "trash/") }
+	switch {
+	case r.Method == "GET" && tail == "":
+		after := r.URL.Query().Get("after")
+		var keys []string
+		for k := range kv {
+			if rel, in := strings.CutPrefix(k, base); in && rel > after && (contentsKey(k) || strings.HasPrefix(rel, "trash/")) {
+				keys = append(keys, rel)
+			}
+		}
+		sort.Strings(keys)
+		page := f.PageKeys
+		if page == 0 {
+			page = 1000
+		}
+		items := []map[string]any{}
+		for i, k := range keys {
+			if i == page {
+				break
+			}
+			items = append(items, map[string]any{"key": k, "size": len(kv[base+k]),
+				"modified": f.modified[base+k].UTC().Format(time.RFC3339)})
+		}
+		json.NewEncoder(w).Encode(map[string]any{"items": items, "more": len(keys) > page})
+	case r.Method == "POST" && tail == "/copy":
+		var req struct{ Src, Dst string }
+		if json.Unmarshal(body, &req) != nil || !ok(req.Src) || !ok(req.Dst) {
+			w.WriteHeader(400)
+			return
+		}
+		data, there := kv[base+req.Src]
+		if !there {
+			w.WriteHeader(404)
+			json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"code": "not_found", "message": "Not found."}})
+			return
+		}
+		kv[base+req.Dst] = append([]byte(nil), data...)
+		f.modified[base+req.Dst] = f.now()
+		json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+	case r.Method == "POST" && tail == "/delete":
+		var req struct{ Keys []string }
+		if json.Unmarshal(body, &req) != nil || len(req.Keys) > 1000 {
+			w.WriteHeader(400)
+			return
+		}
+		for _, k := range req.Keys {
+			if !ok(k) {
+				w.WriteHeader(400)
+				return
+			}
+		}
+		for _, k := range req.Keys {
+			delete(kv, base+k)
+			delete(f.modified, base+k)
+		}
+		json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+	default:
+		w.WriteHeader(404)
+	}
+}
 
 // othersRecord: another member's record, which only they (and admins) write.
 func othersRecord(k, id string) bool {
@@ -668,7 +822,7 @@ func (f *Fake) listValues(w http.ResponseWriter, q url.Values, kv map[string][]b
 			break
 		}
 		it := map[string]any{"key": k, "etag": fmt.Sprintf(`"%d"`, tags[k]), "size": len(kv[k]),
-			"modified": time.Now().UTC().Format(time.RFC3339)}
+			"modified": f.modified[k].UTC().Format(time.RFC3339)}
 		if strings.HasPrefix(k, "pictures/") {
 			it["binary"] = true
 		} else {
