@@ -520,6 +520,9 @@ func core(rel string, isDir bool) string {
 		if strings.HasSuffix(base, "~lock~") {
 			return "an app's lock file (Affinity)" // there only while the file is open
 		}
+		if blenderBackup(base) {
+			return "Blender's backup copy" // (any project: a game's models, a design's scenes)
+		}
 	}
 	return ""
 }
@@ -829,4 +832,25 @@ func checkCopyFolder(c string) error {
 		return fmt.Errorf("%q: name a folder of the project (\"target/\", or \"**/target/\" for any of that name)", c)
 	}
 	return nil
+}
+
+// blenderBackup: Blender's numbered backups (scene.blend1, .blend2…) and
+// the file it writes while saving (scene.blend@).
+func blenderBackup(base string) bool {
+	_, ext, ok := strings.Cut(base, ".blend")
+	if !ok || strings.Contains(ext, ".blend") {
+		return false
+	}
+	if ext == "@" {
+		return true
+	}
+	if ext == "" || len(ext) > 3 {
+		return false
+	}
+	for _, c := range ext {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
 }

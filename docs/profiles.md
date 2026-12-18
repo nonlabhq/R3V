@@ -49,7 +49,7 @@ rules:
   - track: "*.psd"       # a .gitignore leaves them out; keep them in versions
 ```
 
-A few things are never tracked, whatever the rules say: R3V's own `.r3v` folder, `.git` folders, and system files such as `desktop.ini` and `Thumbs.db`. `.r3v.yaml` itself is always tracked.
+A few things are never tracked, whatever the rules say: R3V's own `.r3v` folder, `.git` folders, system files such as `desktop.ini` and `Thumbs.db`, and Blender's backup copies (`scene.blend1`, `scene.blend2`…). `.r3v.yaml` itself is always tracked.
 
 ## What happens when a rule changes
 
