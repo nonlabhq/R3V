@@ -130,3 +130,32 @@ func TestCancelAfterShared(t *testing.T) {
 		t.Errorf("after: %v", err)
 	}
 }
+
+// On a hosted team too: a commit cancelled while it uploads stops there,
+// its version taken back, and the next commit goes through.
+func TestCancelWhileUploadingHosted(t *testing.T) {
+	r, _ := Init(newProject(t), "yi")
+	if err := r.SetRemote(newHostedFake(t)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := r.Save("v1", Strategy("fail")); err != nil {
+		t.Fatal(err)
+	}
+	big := make([]byte, 20<<20)
+	rand.New(rand.NewSource(3)).Read(big)
+	write(t, r.Root, "Video/take.mov", string(big))
+	head, shared := r.Head(), teamHead(t, r)
+	cancelAt(r, func(p Progress) bool { return p.Stage == StageUploading && p.Bytes > 6<<20 })
+	m, _, err := r.Save("oops", Strategy("fail"))
+	if !errors.Is(err, ErrCancelled) || m != nil {
+		t.Fatalf("got %v, %v", m, err)
+	}
+	if r.Head() != head || teamHead(t, r) != shared {
+		t.Fatal("the version stayed")
+	}
+	r.Cancel, r.OnProgress = nil, nil
+	m, res, err := r.Save("the take", Strategy("fail"))
+	if err != nil || m == nil || res.Action != "published" || teamHead(t, r) != m.ID {
+		t.Fatalf("commit again: %v %+v %v", m, res, err)
+	}
+}

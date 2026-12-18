@@ -458,3 +458,47 @@ func TestBrokerStorageFull(t *testing.T) {
 		t.Errorf("asked %d times; a full team isn't asked again", n)
 	}
 }
+
+// stoppingBody stops (ErrStopped) once some of it is read, the way a
+// cancelled commit's upload does.
+type stoppingBody struct {
+	*bytes.Reader
+	after int
+	read  int
+}
+
+func (s *stoppingBody) Read(p []byte) (int, error) {
+	if s.read >= s.after {
+		return 0, fmt.Errorf("cancelled (%w)", ErrStopped)
+	}
+	if len(p) > s.after-s.read {
+		p = p[:s.after-s.read]
+	}
+	n, err := s.Reader.Read(p)
+	s.read += n
+	return n, err
+}
+
+// A transfer stopped on purpose isn't tried again: a cancel ends it at once.
+func TestBrokerUploadStoppedIsNotRetried(t *testing.T) {
+	f := newFakeCloud(t)
+	f.storage = func(_ int32, w http.ResponseWriter, r *http.Request) bool {
+		io.Copy(io.Discard, r.Body)
+		w.WriteHeader(400)
+		return true
+	}
+	key, data, sum := object(strings.Repeat("a long take ", 10000))
+	b := f.bucket(t)
+	b.backoff = 500 * time.Millisecond
+	start := time.Now()
+	err := b.Put(key, &stoppingBody{Reader: bytes.NewReader(data), after: 1000}, int64(len(data)), sum, "")
+	if !errors.Is(err, ErrStopped) {
+		t.Fatalf("err %v, want it stopped", err)
+	}
+	if d := time.Since(start); d > 400*time.Millisecond {
+		t.Errorf("took %v: tried again after the stop", d)
+	}
+	if n := f.urlCalls.Load(); n > 1 {
+		t.Errorf("URLs asked %d times, want once", n)
+	}
+}

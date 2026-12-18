@@ -226,6 +226,11 @@ func (r *Repo) uploadChunked(bs remote.BodyStore, c remote.Backend, h, src strin
 	i := 0
 	sent := map[string]bool{}
 	err = chunk.Cut(f, func(p []byte) error {
+		// (a big file whose pieces the team has is still read through: a
+		// cancel is heard here, not only as pieces go up)
+		if err := r.stopped(); err != nil {
+			return err
+		}
 		if i >= len(l.Pieces) || chunk.HashOf(p) != l.Pieces[i].Hash {
 			return changed
 		}
