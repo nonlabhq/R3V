@@ -3970,6 +3970,34 @@ export class SetView {
     }
 }
 
+/**
+ * SkippedProject is a project a cleanup left as it was, and why.
+ */
+export class SkippedProject {
+    "name": string;
+    "reason": string;
+
+    /** Creates a new SkippedProject instance. */
+    constructor($$source: Partial<SkippedProject> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("reason" in $$source)) {
+            this["reason"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SkippedProject instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SkippedProject {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SkippedProject($$parsedSource as Partial<SkippedProject>);
+    }
+}
+
 export class State {
     "rules": RulesInfo;
     "root": string;
@@ -4444,6 +4472,12 @@ export class StorageCleanup {
      */
     "nextCleanup": string;
 
+    /**
+     * Skipped: on an R3V Cloud team, cleaned up project by project, the
+     * projects left as they were (one of their versions can't be read…).
+     */
+    "skipped": SkippedProject[];
+
     /** Creates a new StorageCleanup instance. */
     constructor($$source: Partial<StorageCleanup> = {}) {
         if (!("versions" in $$source)) {
@@ -4473,6 +4507,9 @@ export class StorageCleanup {
         if (!("nextCleanup" in $$source)) {
             this["nextCleanup"] = "";
         }
+        if (!("skipped" in $$source)) {
+            this["skipped"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -4481,7 +4518,11 @@ export class StorageCleanup {
      * Creates a new StorageCleanup instance from a string or object.
      */
     static createFrom($$source: any = {}): StorageCleanup {
+        const $$createField9_0 = $$createType95;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("skipped" in $$parsedSource) {
+            $$parsedSource["skipped"] = $$createField9_0($$parsedSource["skipped"]);
+        }
         return new StorageCleanup($$parsedSource as Partial<StorageCleanup>);
     }
 }
@@ -4832,7 +4873,7 @@ export class TeamPart {
         const $$createField4_0 = $$createType41;
         const $$createField5_0 = $$createType41;
         const $$createField8_0 = $$createType5;
-        const $$createField10_0 = $$createType94;
+        const $$createField10_0 = $$createType96;
         const $$createField12_0 = $$createType86;
         const $$createField13_0 = $$createType89;
         const $$createField14_0 = $$createType88;
@@ -5110,6 +5151,13 @@ export class TeamSummary {
      */
     "canEditSections": boolean;
 
+    /**
+     * CanCleanUp: this computer may clean up the team's storage: anyone on
+     * a team's own storage, an R3V Cloud team's owners and admins (known
+     * once the team is asked).
+     */
+    "canCleanUp": boolean;
+
     /** Creates a new TeamSummary instance. */
     constructor($$source: Partial<TeamSummary> = {}) {
         if (!("id" in $$source)) {
@@ -5187,6 +5235,9 @@ export class TeamSummary {
         if (!("canEditSections" in $$source)) {
             this["canEditSections"] = false;
         }
+        if (!("canCleanUp" in $$source)) {
+            this["canCleanUp"] = false;
+        }
 
         Object.assign(this, $$source);
     }
@@ -5256,7 +5307,7 @@ export class TeamUsageView {
      * Creates a new TeamUsageView instance from a string or object.
      */
     static createFrom($$source: any = {}): TeamUsageView {
-        const $$createField5_0 = $$createType96;
+        const $$createField5_0 = $$createType98;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("projects" in $$parsedSource) {
             $$parsedSource["projects"] = $$createField5_0($$parsedSource["projects"]);
@@ -5329,7 +5380,7 @@ export class TeamWorkflowView {
         const $$createField4_0 = $$createType10;
         const $$createField5_0 = $$createType50;
         const $$createField6_0 = $$createType51;
-        const $$createField7_0 = $$createType98;
+        const $$createField7_0 = $$createType100;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("kinds" in $$parsedSource) {
             $$parsedSource["kinds"] = $$createField4_0($$parsedSource["kinds"]);
@@ -5409,7 +5460,7 @@ export class TextChanges {
      * Creates a new TextChanges instance from a string or object.
      */
     static createFrom($$source: any = {}): TextChanges {
-        const $$createField4_0 = $$createType100;
+        const $$createField4_0 = $$createType102;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("hunks" in $$parsedSource) {
             $$parsedSource["hunks"] = $$createField4_0($$parsedSource["hunks"]);
@@ -5549,7 +5600,7 @@ export class UndoPlan {
         const $$createField0_0 = $$createType10;
         const $$createField1_0 = $$createType10;
         const $$createField2_0 = $$createType45;
-        const $$createField4_0 = $$createType101;
+        const $$createField4_0 = $$createType103;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("changed" in $$parsedSource) {
             $$parsedSource["changed"] = $$createField0_0($$parsedSource["changed"]);
@@ -5760,7 +5811,7 @@ export class VerifyResult {
      * Creates a new VerifyResult instance from a string or object.
      */
     static createFrom($$source: any = {}): VerifyResult {
-        const $$createField3_0 = $$createType103;
+        const $$createField3_0 = $$createType105;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("problems" in $$parsedSource) {
             $$parsedSource["problems"] = $$createField3_0($$parsedSource["problems"]);
@@ -5878,7 +5929,7 @@ export class Version {
     static createFrom($$source: any = {}): Version {
         const $$createField5_0 = $$createType10;
         const $$createField6_0 = $$createType10;
-        const $$createField11_0 = $$createType105;
+        const $$createField11_0 = $$createType107;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("parents" in $$parsedSource) {
             $$parsedSource["parents"] = $$createField5_0($$parsedSource["parents"]);
@@ -6124,7 +6175,7 @@ export class WorkspaceRemoval {
      * Creates a new WorkspaceRemoval instance from a string or object.
      */
     static createFrom($$source: any = {}): WorkspaceRemoval {
-        const $$createField1_0 = $$createType107;
+        const $$createField1_0 = $$createType109;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("left" in $$parsedSource) {
             $$parsedSource["left"] = $$createField1_0($$parsedSource["left"]);
@@ -6272,17 +6323,19 @@ const $$createType90 = project$0.Session.createFrom;
 const $$createType91 = $Create.Nullable($$createType90);
 const $$createType92 = SessionSummary.createFrom;
 const $$createType93 = $Create.Array($$createType92);
-const $$createType94 = remote$0.Capabilities.createFrom;
-const $$createType95 = ProjectBytes.createFrom;
-const $$createType96 = $Create.Array($$createType95);
-const $$createType97 = WorkflowOverride.createFrom;
+const $$createType94 = SkippedProject.createFrom;
+const $$createType95 = $Create.Array($$createType94);
+const $$createType96 = remote$0.Capabilities.createFrom;
+const $$createType97 = ProjectBytes.createFrom;
 const $$createType98 = $Create.Array($$createType97);
-const $$createType99 = textdiff$0.Hunk.createFrom;
+const $$createType99 = WorkflowOverride.createFrom;
 const $$createType100 = $Create.Array($$createType99);
-const $$createType101 = TakeBack.createFrom;
-const $$createType102 = VerifyProblem.createFrom;
-const $$createType103 = $Create.Array($$createType102);
-const $$createType104 = Actor.createFrom;
-const $$createType105 = $Create.Nullable($$createType104);
-const $$createType106 = WorkspaceLeft.createFrom;
+const $$createType101 = textdiff$0.Hunk.createFrom;
+const $$createType102 = $Create.Array($$createType101);
+const $$createType103 = TakeBack.createFrom;
+const $$createType104 = VerifyProblem.createFrom;
+const $$createType105 = $Create.Array($$createType104);
+const $$createType106 = Actor.createFrom;
 const $$createType107 = $Create.Nullable($$createType106);
+const $$createType108 = WorkspaceLeft.createFrom;
+const $$createType109 = $Create.Nullable($$createType108);

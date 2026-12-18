@@ -209,6 +209,8 @@
 "File": "파일",
 "Files and folders": "파일 및 폴더",
 "Files no version of any project uses — left by deleted projects, or by uploads that stopped — still take space in the bucket. R3V deletes them only once they've been unused for a day and are a week old, so it never takes a file a teammate is sharing right now.": "어떤 프로젝트 버전에서도 쓰지 않는 파일(삭제된 프로젝트나 중단된 업로드의 잔여물)도 버킷 공간을 차지합니다. R3V은 하루 이상 사용되지 않았고 일주일 이상 된 파일만 삭제하므로, 팀원이 지금 공유 중인 파일을 지우는 일은 없습니다.",
+"Files no version of their project uses — left by uploads that stopped, or by big files uploaded early and deleted before a commit — still take space in the team's storage. R3V deletes them only once they've been unused for a day and are a week old, so it never takes a file a teammate is sharing right now.": "프로젝트의 어떤 버전에서도 쓰지 않는 파일(중단된 업로드나, 미리 업로드한 뒤 커밋 전에 삭제한 큰 파일의 잔여물)도 팀 저장소 공간을 차지합니다. R3V은 하루 이상 사용되지 않았고 일주일 이상 된 파일만 삭제하므로, 팀원이 지금 공유 중인 파일을 지우는 일은 없습니다.",
+"{project} wasn't cleaned up: {reason}": "{project}은(는) 정리되지 않았습니다: {reason}",
 "Files put back as they were": "파일을 원래대로 되돌렸습니다",
 "Find unused files": "사용하지 않는 파일 찾기",
 "First version": "첫 버전",

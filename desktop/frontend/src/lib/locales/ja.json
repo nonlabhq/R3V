@@ -209,6 +209,8 @@
 "File": "ファイル",
 "Files and folders": "ファイルとフォルダー",
 "Files no version of any project uses — left by deleted projects, or by uploads that stopped — still take space in the bucket. R3V deletes them only once they've been unused for a day and are a week old, so it never takes a file a teammate is sharing right now.": "どのプロジェクトのバージョンにも使われていないファイル（削除したプロジェクトや中断したアップロードの残り）は、バケットの容量を使い続けます。R3V は 1 日以上使われず、1 週間以上前のファイルだけを削除するので、チームメイトが今まさに共有しているファイルを消すことはありません。",
+"Files no version of their project uses — left by uploads that stopped, or by big files uploaded early and deleted before a commit — still take space in the team's storage. R3V deletes them only once they've been unused for a day and are a week old, so it never takes a file a teammate is sharing right now.": "プロジェクトのどのバージョンにも使われていないファイル（中断したアップロードや、先にアップロードしてからコミット前に削除した大きなファイルの残り）は、チームのストレージの容量を使い続けます。R3V は 1 日以上使われず、1 週間以上前のファイルだけを削除するので、チームメイトが今まさに共有しているファイルを消すことはありません。",
+"{project} wasn't cleaned up: {reason}": "{project} はクリーンアップされませんでした：{reason}",
 "Files put back as they were": "ファイルを元の状態に戻しました",
 "Find unused files": "未使用のファイルを探す",
 "First version": "最初のバージョン",

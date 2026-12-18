@@ -209,6 +209,8 @@
 "File": "File",
 "Files and folders": "File e cartelle",
 "Files no version of any project uses — left by deleted projects, or by uploads that stopped — still take space in the bucket. R3V deletes them only once they've been unused for a day and are a week old, so it never takes a file a teammate is sharing right now.": "I file che nessuna versione di nessun progetto usa — resti di progetti eliminati o di caricamenti interrotti — occupano ancora spazio nel bucket. R3V li elimina solo dopo un giorno di inutilizzo e una settimana di età, così non prende mai un file che un compagno sta condividendo in quel momento.",
+"Files no version of their project uses — left by uploads that stopped, or by big files uploaded early and deleted before a commit — still take space in the team's storage. R3V deletes them only once they've been unused for a day and are a week old, so it never takes a file a teammate is sharing right now.": "I file che nessuna versione del loro progetto usa — resti di caricamenti interrotti o di file grandi caricati in anticipo ed eliminati prima di un commit — occupano ancora spazio nello spazio di archiviazione del team. R3V li elimina solo dopo un giorno di inutilizzo e una settimana di età, così non prende mai un file che un compagno sta condividendo in quel momento.",
+"{project} wasn't cleaned up: {reason}": "{project} non è stato ripulito: {reason}",
 "Files put back as they were": "File rimessi com’erano",
 "Find unused files": "Trova i file inutilizzati",
 "First version": "Prima versione",

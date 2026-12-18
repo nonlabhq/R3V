@@ -78,9 +78,11 @@
     }
   }
 
-  // Storage cleanup: files no version of any project uses.
+  // Storage cleanup: files no version of any project uses (on an R3V Cloud
+  // team, its owners' and admins', project by project: those left as they
+  // were are named).
   type Cleanup = { versions: number; stored: number; unused: number; unusedBytes: number; due: number;
-    dueBytes: number; deleted: number; deletedBytes: number; nextCleanup: string };
+    dueBytes: number; deleted: number; deletedBytes: number; nextCleanup: string; skipped: { name: string; reason: string }[] | null };
   let cleanup = $state<Cleanup | null>(null);
   let cleaning = $state<"" | "check" | "delete">("");
   let cleanError = $state("");
@@ -329,10 +331,12 @@
     </section>
   {/if}
 
-  {#if team.isStorage}
+  {#if team.canCleanUp}
     <section>
       <h3 class="band">{t("Storage cleanup")}</h3>
-      <p class="faint small">{t("Files no version of any project uses — left by deleted projects, or by uploads that stopped — still take space in the bucket. R3V deletes them only once they've been unused for a day and are a week old, so it never takes a file a teammate is sharing right now.")}</p>
+      <p class="faint small">{team.hosted
+        ? t("Files no version of their project uses — left by uploads that stopped, or by big files uploaded early and deleted before a commit — still take space in the team's storage. R3V deletes them only once they've been unused for a day and are a week old, so it never takes a file a teammate is sharing right now.")
+        : t("Files no version of any project uses — left by deleted projects, or by uploads that stopped — still take space in the bucket. R3V deletes them only once they've been unused for a day and are a week old, so it never takes a file a teammate is sharing right now.")}</p>
       {#if cleanup}
         {@const c = cleanup}
         {#if c.deleted}
@@ -351,6 +355,9 @@
             : tn(c.unused - c.deleted, "{n} unused file ({size}) can be deleted later: come back and clean up again then.", "{n} unused files ({size}) can be deleted later: come back and clean up again then.",
               { size: mb(c.unusedBytes - c.deletedBytes) })}</p>
         {/if}
+        {#each c.skipped ?? [] as p (p.name)}
+          <p class="error small">{t("{project} wasn't cleaned up: {reason}", { project: p.name, reason: p.reason })}</p>
+        {/each}
       {/if}
       {#if cleanError}<p class="error small">{cleanError}</p>{/if}
       <div class="row btns">

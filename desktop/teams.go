@@ -85,6 +85,10 @@ type TeamSummary struct {
 	// CanEditSections: this computer may make, change and fill the team's
 	// sections (docs/design/sections.md), as CanArchive.
 	CanEditSections bool `json:"canEditSections"`
+	// CanCleanUp: this computer may clean up the team's storage: anyone on
+	// a team's own storage, an R3V Cloud team's owners and admins (known
+	// once the team is asked).
+	CanCleanUp bool `json:"canCleanUp"`
 }
 
 // TeamProject is a project as the sidebar shows it.
@@ -142,7 +146,7 @@ func teamSummary(t teams.Team) TeamSummary {
 	s := TeamSummary{Hosted: hosted, SignedOut: hosted && !cloud.SignedIn(svc), TestService: hosted && svc != cloud.Service(), ID: t.ID, Name: t.Name, Address: t.Remote.Display(), IsStorage: t.Remote.IsStorage(),
 		MemberID: t.MemberID, MemberName: t.MemberName, KeysUnreadable: t.KeysUnreadable,
 		ShareSetup: t.ShareSetup && t.Remote.IsStorage(), CanShareSetup: t.Remote.IsStorage(),
-		Preupload:     !t.NoPreupload && t.Remote.IsStorage(),
+		Preupload:     !t.NoPreupload && t.Remote.IsStorage(), CanCleanUp: t.Remote.IsStorage(),
 		AskShareSetup: t.Remote.IsStorage() && t.MemberID != "" && !t.SetupAsked && !t.ShareSetup,
 		BackupFailing: backup.Failing(t.Backup), Looks: remote.Looks}
 	if remote.Looks && t.Look != nil {
@@ -260,6 +264,9 @@ func (a *App) overview(askTeam bool) (*Overview, error) {
 				// (an R3V Cloud team's role asks the service: only now)
 				ov.Teams[i].CanArchive = remote.ProjectArchive && canEditWorkflow(t)
 				ov.Teams[i].CanEditSections = remote.ProjectSections && canEditWorkflow(t)
+				if ov.Teams[i].Hosted {
+					ov.Teams[i].CanCleanUp = isAdmin(myRole(t))
+				}
 				ov.Teams[i].Moving = info.Moving != nil
 				ov.Teams[i].MovedTo = info.MovedTo
 				if to := store.FindByURL(info.MovedTo); info.MovedTo != "" && to != nil {
