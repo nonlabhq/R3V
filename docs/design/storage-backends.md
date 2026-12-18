@@ -180,9 +180,9 @@ so `BucketBackend` and every feature on it work unchanged:
   reconnects with backoff and then looks at every project, since notices
   sent meanwhile are lost.
 
-File locks are built on hosted teams ([locks.md](locks.md)). Still to
-come: storage cleanup project by project (refused on hosted teams for
-now: `ErrCleanupPerProject`, the service looks after its storage).
+File locks are built on hosted teams ([locks.md](locks.md)), and storage
+cleanup project by project, for their owners and admins
+([storage-cleanup.md](storage-cleanup.md)).
 
 Client-side encryption of file contents is compatible with this design because all diffing and merging happens in the client: the backend only ever needs hashes and bytes. Deduplication would then use a keyed hash per team.
 

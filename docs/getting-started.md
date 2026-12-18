@@ -29,7 +29,7 @@ of two kinds, chosen when the team is made:
 | Teammates join | With an invitation (by email), and sign in | With the team's connection code, which holds the storage key |
 | Who may do what | Owners, admins, members; collaborators on chosen projects only | Everyone with the code can do everything |
 | File locks | Yes (Team settings › Workflow) | No |
-| Backups, storage cleanup | Not R3V's to do: the service looks after its storage | Yours: a backup to a drive or another bucket (below), storage cleanup |
+| Backups, storage cleanup | Storage cleanup by the team's owners and admins | Yours: a backup to a drive or another bucket (below), storage cleanup |
 | Cost | Closed beta: one team of your own, by invitation | What your storage charges (a small team usually stays in R2's free allowance) |
 
 A team on its own bucket can move to R3V Cloud later, with its people and
