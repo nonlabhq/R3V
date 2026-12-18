@@ -11,6 +11,7 @@ import (
 
 	"github.com/nonlabhq/r3v/internal/cloud"
 	"github.com/nonlabhq/r3v/internal/project"
+	"github.com/nonlabhq/r3v/internal/remote"
 	"github.com/nonlabhq/r3v/internal/teams"
 )
 
@@ -157,13 +158,14 @@ func (a *App) preuploadOnSchedule(ctx context.Context) {
 }
 
 // preuploads: team t's big files go up early from here: on by default,
-// on a team's own storage or on R3V Cloud while signed in.
+// on a team's own storage, or on R3V Cloud while signed in (Nightly:
+// remote.HostedCleanup, whose cleanup takes uploads no commit used).
 func preuploads(t teams.Team) bool {
 	if t.NoPreupload {
 		return false
 	}
 	if svc, hosted := cloud.Hosted(t); hosted {
-		return cloud.SignedIn(svc)
+		return remote.HostedCleanup && cloud.SignedIn(svc)
 	}
 	return t.Remote.IsStorage()
 }

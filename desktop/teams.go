@@ -148,7 +148,7 @@ func teamSummary(t teams.Team) TeamSummary {
 	s := TeamSummary{Hosted: hosted, SignedOut: hosted && !cloud.SignedIn(svc), TestService: hosted && svc != cloud.Service(), ID: t.ID, Name: t.Name, Address: t.Remote.Display(), IsStorage: t.Remote.IsStorage(),
 		MemberID: t.MemberID, MemberName: t.MemberName, KeysUnreadable: t.KeysUnreadable,
 		ShareSetup: t.ShareSetup && t.Remote.IsStorage(), CanShareSetup: t.Remote.IsStorage(),
-		Preupload: !t.NoPreupload && (t.Remote.IsStorage() || hosted), CanPreupload: t.Remote.IsStorage() || hosted,
+		Preupload: !t.NoPreupload && (t.Remote.IsStorage() || hosted && remote.HostedCleanup), CanPreupload: t.Remote.IsStorage() || hosted && remote.HostedCleanup,
 		CanCleanUp:    t.Remote.IsStorage(),
 		AskShareSetup: t.Remote.IsStorage() && t.MemberID != "" && !t.SetupAsked && !t.ShareSetup,
 		BackupFailing: backup.Failing(t.Backup), Looks: remote.Looks}
@@ -267,7 +267,7 @@ func (a *App) overview(askTeam bool) (*Overview, error) {
 				// (an R3V Cloud team's role asks the service: only now)
 				ov.Teams[i].CanArchive = remote.ProjectArchive && canEditWorkflow(t)
 				ov.Teams[i].CanEditSections = remote.ProjectSections && canEditWorkflow(t)
-				if ov.Teams[i].Hosted {
+				if ov.Teams[i].Hosted && remote.HostedCleanup {
 					ov.Teams[i].CanCleanUp = isAdmin(myRole(t))
 				}
 				ov.Teams[i].Moving = info.Moving != nil

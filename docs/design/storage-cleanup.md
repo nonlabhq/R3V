@@ -1,7 +1,9 @@
 # Storage cleanup
 
 Status: built. A team's own storage as one store; R3V Cloud teams project
-by project, for their owners and admins.
+by project, for their owners and admins, in Nightly (`remote.HostedCleanup`:
+Stable refuses it, `ErrHostedCleanupNotInBuild`, and offers neither it nor
+early uploads to R3V Cloud teams).
 
 Deleted projects, uploads that stopped and big files that went up early
 ([preupload.md](preupload.md)) and were deleted before any commit leave
@@ -37,7 +39,7 @@ deleted), the team's `objects/` and `chunked/`; marks in
 `gc/candidates.json`, the trash in `gc/trash/`. Anyone with the team's key
 may run it (`r3v storage-cleanup`, Team settings › **Storage cleanup**).
 
-## R3V Cloud
+## R3V Cloud (Nightly)
 
 The service keeps each project's contents apart (`projects/<pid>/objects/`,
 `chunked/`, `snapshots/`), and nobody deletes them but through its cleanup
@@ -101,7 +103,7 @@ copies, the deletes and the marks and checks this.
 ## In the app
 
 Team settings › General › **Storage cleanup**, on a team's own storage for
-everyone, on R3V Cloud for its owners and admins (`TeamSummary.CanCleanUp`,
+everyone, on R3V Cloud (Nightly) for its owners and admins (`TeamSummary.CanCleanUp`,
 known once the team is asked). **Find unused files** counts them (and when
 they can go); **Delete N files** takes those due. On R3V Cloud the counts
 are the projects' summed, and a project left as it was is named with why.

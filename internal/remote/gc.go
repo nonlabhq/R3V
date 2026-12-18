@@ -103,6 +103,15 @@ type GCReport struct {
 // CollectProjectsGarbage.
 var ErrCleanupPerProject = errors.New("this team's storage is cleaned up project by project")
 
+// HostedCleanup: cleaning up a hosted team's storage project by project is
+// on the Nightly channel while it's new (hostedcleanup_nightly.go); so are
+// early uploads to hosted teams, which rely on it.
+var HostedCleanup = false
+
+// ErrHostedCleanupNotInBuild: this build doesn't clean up hosted teams'
+// storage (HostedCleanup).
+var ErrHostedCleanupNotInBuild = errors.New("storage cleanup of R3V Cloud teams isn't in this build of R3V (it's in Nightly for now)")
+
 // ErrCleanupAdminsOnly: on a hosted team, storage cleanup is for the
 // team's owners and admins (the service lets only them list, copy and
 // delete a project's contents).
@@ -144,6 +153,9 @@ func (s *BucketBackend) perProject() bool {
 // a day before. ErrCleanupAdminsOnly for members who aren't owners or
 // admins.
 func (s *BucketBackend) CollectProjectGarbage(pid string, remove bool) (*GCReport, error) {
+	if !HostedCleanup {
+		return nil, ErrHostedCleanupNotInBuild
+	}
 	if _, ok := s.b.(contentsCleaner); !ok || !s.perProject() {
 		return nil, errors.New("this team's storage is cleaned up as a whole")
 	}
@@ -165,6 +177,9 @@ func (s *BucketBackend) CollectProjectGarbage(pid string, remove bool) (*GCRepor
 // that can't be read…) is left as it is, named in the report, and the
 // others go on; the error is the first project's when none could be.
 func (s *BucketBackend) CollectProjectsGarbage(remove bool) (*GCReport, error) {
+	if !HostedCleanup {
+		return nil, ErrHostedCleanupNotInBuild
+	}
 	dirs, err := s.b.Folders(gcProjectsDir)
 	if err != nil {
 		return nil, err

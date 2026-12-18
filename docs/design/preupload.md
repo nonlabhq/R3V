@@ -1,6 +1,7 @@
 # Big files up early
 
-Status: built. A team's own storage and R3V Cloud.
+Status: built. A team's own storage; R3V Cloud in Nightly (with its
+storage cleanup, `remote.HostedCleanup`).
 
 Doing everything for a big file (a video, a long recording) at commit
 time, copying it into the history and then uploading it, would hold the
@@ -41,7 +42,7 @@ every minute (`desktop/preupload.go`).
   lists it (and its pieces) and is never released, so it lasts `leaseLife`
   (14 days). After that, an upload nobody committed is a leftover like any
   other ([storage-cleanup.md](storage-cleanup.md)).
-- On R3V Cloud it goes into the project's own contents
+- On R3V Cloud (Nightly) it goes into the project's own contents
   (`projects/<pid>/objects/`), as a commit's uploads do, and the lease is
   the team's (`gc/leases/`, which anyone who writes may write). Its
   owners' and admins' cleanup, project by project, takes it once the lease

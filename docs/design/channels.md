@@ -6,7 +6,9 @@ One repository, one `main`, two release lines:
 
 - **Nightly** is `main` as it is, built with the `nightly` build tag:
   whatever is behind the tag. Today that is moving projects between teams
-  (`project.MoveProjects`, [moving.md](moving.md)) and the app's style lab;
+  (`project.MoveProjects`, [moving.md](moving.md)), R3V Cloud teams'
+  storage cleanup and early uploads (`remote.HostedCleanup`,
+  [storage-cleanup.md](storage-cleanup.md)) and the app's style lab;
   a project kind still in testing would come in the same way, through a
   Nightly-only import in `presets/` (there is none now).
 - **Stable** is cut from `main` when it is ready, built without the tag:
