@@ -43,6 +43,9 @@ input, textarea {
 }
 input:focus, textarea:focus { outline: none; border-color: var(--accent); }
 textarea { resize: vertical; }
+/* A tick box or a choice is its own size, not a field's width: one beside
+   its words in a row would otherwise push them to the far side. */
+input[type="checkbox"], input[type="radio"] { width: auto; flex: none; }
 
 /* A switch (<input type="checkbox" class="switch" role="switch">): one look
    everywhere. (Not the inputs' padding, border or width above: the knob

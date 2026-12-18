@@ -511,7 +511,8 @@
     if (!confirmed) {
       // Files the rules now leave out, and what the project's checks warn
       // about (e.g. a Unity asset without its .meta): say so first.
-      const leaving = st?.changes.filter((c) => c.status === "untracked").map((c) => c.path) ?? [];
+      // (only those ticked: one left out of this commit stays as it is)
+      const leaving = st?.changes.filter((c) => c.status === "untracked" && !excluded[c.path]).map((c) => c.path) ?? [];
       const warnings = (await api.CommitWarnings(root).catch(() => [])) ?? [];
       if (leaving.length || warnings.length || restorable) {
         untrackedConfirm = leaving;
