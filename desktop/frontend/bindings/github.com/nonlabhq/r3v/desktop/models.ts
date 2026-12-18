@@ -5082,9 +5082,11 @@ export class TeamSummary {
 
     /**
      * Preupload: big files go up in the background before they're
-     * committed (on this computer; storage teams).
+     * committed (on this computer); CanPreupload: the team's storage takes
+     * them (a team's own, or R3V Cloud's).
      */
     "preupload": boolean;
+    "canPreupload": boolean;
 
     /**
      * AskShareSetup: the app should ask whether to share it (not chosen yet).
@@ -5189,6 +5191,9 @@ export class TeamSummary {
         }
         if (!("preupload" in $$source)) {
             this["preupload"] = false;
+        }
+        if (!("canPreupload" in $$source)) {
+            this["canPreupload"] = false;
         }
         if (!("askShareSetup" in $$source)) {
             this["askShareSetup"] = false;

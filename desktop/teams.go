@@ -48,8 +48,10 @@ type TeamSummary struct {
 	ShareSetup    bool `json:"shareSetup"`
 	CanShareSetup bool `json:"canShareSetup"`
 	// Preupload: big files go up in the background before they're
-	// committed (on this computer; storage teams).
-	Preupload bool `json:"preupload"`
+	// committed (on this computer); CanPreupload: the team's storage takes
+	// them (a team's own, or R3V Cloud's).
+	Preupload    bool `json:"preupload"`
+	CanPreupload bool `json:"canPreupload"`
 	// AskShareSetup: the app should ask whether to share it (not chosen yet).
 	AskShareSetup bool `json:"askShareSetup"`
 	// BackupFailing: this computer's backups of the team have failed for a
@@ -146,7 +148,8 @@ func teamSummary(t teams.Team) TeamSummary {
 	s := TeamSummary{Hosted: hosted, SignedOut: hosted && !cloud.SignedIn(svc), TestService: hosted && svc != cloud.Service(), ID: t.ID, Name: t.Name, Address: t.Remote.Display(), IsStorage: t.Remote.IsStorage(),
 		MemberID: t.MemberID, MemberName: t.MemberName, KeysUnreadable: t.KeysUnreadable,
 		ShareSetup: t.ShareSetup && t.Remote.IsStorage(), CanShareSetup: t.Remote.IsStorage(),
-		Preupload:     !t.NoPreupload && t.Remote.IsStorage(), CanCleanUp: t.Remote.IsStorage(),
+		Preupload: !t.NoPreupload && (t.Remote.IsStorage() || hosted), CanPreupload: t.Remote.IsStorage() || hosted,
+		CanCleanUp:    t.Remote.IsStorage(),
 		AskShareSetup: t.Remote.IsStorage() && t.MemberID != "" && !t.SetupAsked && !t.ShareSetup,
 		BackupFailing: backup.Failing(t.Backup), Looks: remote.Looks}
 	if remote.Looks && t.Look != nil {

@@ -60,4 +60,14 @@ describe("TeamSettings", () => {
     expect(await screen.findByText("Song wasn't cleaned up: version 1234 can't be read")).toBeTruthy();
     expect(api.CleanUpStorage).toHaveBeenCalledWith("t1", false);
   });
+
+  it("offers uploading big files early on R3V Cloud too, without the setup a team's own storage keeps", async () => {
+    render(TeamSettings, props({ team: team({ isStorage: false, hosted: true, canPreupload: true, preupload: true }) }));
+    expect(screen.getByText("Uploads")).toBeTruthy();
+    expect(screen.queryByText("Share my setup with the team")).toBeNull();
+    const box = screen.getByRole("checkbox", { name: "Upload big files in the background" }) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    await fireEvent.click(box);
+    expect(api.SetPreupload).toHaveBeenCalledWith("t1", false);
+  });
 });

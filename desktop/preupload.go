@@ -9,13 +9,16 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nonlabhq/r3v/internal/cloud"
 	"github.com/nonlabhq/r3v/internal/project"
 	"github.com/nonlabhq/r3v/internal/teams"
 )
 
 // Big files go up to the team's storage in the background once they stop
 // changing (project.Preupload): one at a time, never while the project is
-// busy, and without holding it up (only recording one takes its lock).
+// busy, and without holding it up (only recording one takes its lock). On
+// a team's own storage and on R3V Cloud (signed in) alike: either's
+// cleanup takes an early upload no commit came to use.
 
 const preuploadCheck = time.Minute
 
@@ -125,7 +128,7 @@ func (a *App) preuploadOnSchedule(ctx context.Context) {
 		store, err := teams.Load()
 		if err == nil {
 			for _, t := range store.Teams {
-				if t.NoPreupload || !t.Remote.IsStorage() {
+				if !preuploads(t) {
 					continue
 				}
 				archived := lastArchived(t.ID) // (not looked at until they're back)
@@ -151,6 +154,18 @@ func (a *App) preuploadOnSchedule(ctx context.Context) {
 		case only = <-a.preuploadNow:
 		}
 	}
+}
+
+// preuploads: team t's big files go up early from here: on by default,
+// on a team's own storage or on R3V Cloud while signed in.
+func preuploads(t teams.Team) bool {
+	if t.NoPreupload {
+		return false
+	}
+	if svc, hosted := cloud.Hosted(t); hosted {
+		return cloud.SignedIn(svc)
+	}
+	return t.Remote.IsStorage()
 }
 
 // preuploadSoon asks for root's big files to be looked at now.
