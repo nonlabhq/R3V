@@ -734,10 +734,113 @@ func (b *brokerBucket) Put(key string, r io.Reader, size int64, sum, cond string
 	return failed(resp, "upload "+key)
 }
 
-// Copy is for storage cleanup's trash, which for hosted teams goes project
-// by project through the service's cleanup calls (to come).
+// --- storage cleanup (owners and admins) -------------------------------------------
+
+var brokerCleanup = regexp.MustCompile(`^projects/([0-9a-f]{32})/((?:objects|chunked|snapshots|trash)/.+)$`)
+
+// cleanupKey splits a key of a project's contents or of its trash
+// (projects/<pid>/trash/…) into its project and its key there.
+func cleanupKey(key string) (pid, rel string, ok bool) {
+	m := brokerCleanup.FindStringSubmatch(key)
+	if m == nil {
+		return "", "", false
+	}
+	return m[1], m[2], true
+}
+
+// Copy copies within a project's contents and its trash (storage cleanup
+// moving a file to the trash, or reading it back): the service does it in
+// storage, for owners and admins only (ErrForbidden for anyone else).
 func (b *brokerBucket) Copy(src, dst string) error {
-	return errors.New("copying within R3V-Cloud's storage isn't supported yet")
+	pid, s, ok := cleanupKey(src)
+	dpid, d, dok := cleanupKey(dst)
+	if !ok || !dok || pid != dpid {
+		return errors.New("R3V-Cloud copies only within a project's contents and its trash")
+	}
+	var out struct{}
+	return b.json("/projects/"+pid+"/contents/copy", map[string]string{"src": s, "dst": d}, &out)
+}
+
+// ListContents lists the keys under prefix, in a project's contents or its
+// trash (projects/<pid>/…), with when they were written: owners and admins
+// only (ErrForbidden for anyone else).
+func (b *brokerBucket) ListContents(prefix string) ([]Item, error) {
+	pid, rel, ok := cleanupKey(prefix + "x")
+	if !ok {
+		return nil, fmt.Errorf("list %s: not a project's contents", prefix)
+	}
+	rel = strings.TrimSuffix(rel, "x")
+	base := projectDir(pid)
+	var out []Item
+	// Keys come in order: those under rel follow it, together.
+	after := rel
+	for {
+		resp, err := b.call("GET", "/projects/"+pid+"/contents?"+url.Values{"after": {after}}.Encode(), nil, nil)
+		if err != nil {
+			return nil, err
+		}
+		if resp.StatusCode == 404 {
+			resp.Body.Close()
+			return nil, ErrNotFound
+		}
+		if resp.StatusCode != 200 {
+			return nil, failed(resp, "list "+prefix)
+		}
+		var page struct {
+			Items []struct {
+				Key      string `json:"key"`
+				Size     int64  `json:"size"`
+				Modified string `json:"modified"`
+			} `json:"items"`
+			More bool `json:"more"`
+		}
+		err = json.NewDecoder(resp.Body).Decode(&page)
+		resp.Body.Close()
+		if err != nil {
+			return nil, err
+		}
+		for _, it := range page.Items {
+			if !strings.HasPrefix(it.Key, rel) {
+				return out, nil
+			}
+			t, err := time.Parse(time.RFC3339, it.Modified)
+			if err != nil {
+				// No time, no telling its age: nothing is listed rather than
+				// a file taken for old.
+				return nil, fmt.Errorf("list %s: %s has no time", prefix, it.Key)
+			}
+			out = append(out, Item{Key: base + it.Key, Size: it.Size, Modified: t})
+		}
+		if !page.More || len(page.Items) == 0 {
+			return out, nil
+		}
+		after = page.Items[len(page.Items)-1].Key
+	}
+}
+
+// DeleteContents deletes keys of a project's contents or its trash, up to
+// 1,000 a request: owners and admins only (ErrForbidden for anyone else).
+// Absent keys are fine.
+func (b *brokerBucket) DeleteContents(keys []string) error {
+	byPID := map[string][]string{}
+	for _, k := range keys {
+		pid, rel, ok := cleanupKey(k)
+		if !ok {
+			return fmt.Errorf("delete %s: not a project's contents", k)
+		}
+		byPID[pid] = append(byPID[pid], rel)
+	}
+	for pid, rels := range byPID {
+		for len(rels) > 0 {
+			n := min(len(rels), 1000)
+			var out struct{}
+			if err := b.json("/projects/"+pid+"/contents/delete", map[string]any{"keys": rels[:n]}, &out); err != nil {
+				return err
+			}
+			rels = rels[n:]
+		}
+	}
+	return nil
 }
 
 func (b *brokerBucket) Delete(key, cond string) error {

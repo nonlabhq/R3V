@@ -177,11 +177,22 @@ type StorageCleanup struct {
 	Deleted      int    `json:"deleted"`
 	DeletedBytes int64  `json:"deletedBytes"`
 	NextCleanup  string `json:"nextCleanup"` // when waiting files can go (RFC 3339), "" if none
+	// Skipped: on an R3V Cloud team, cleaned up project by project, the
+	// projects left as they were (one of their versions can't be read…).
+	Skipped []SkippedProject `json:"skipped"`
+}
+
+// SkippedProject is a project a cleanup left as it was, and why.
+type SkippedProject struct {
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
 }
 
 // CleanUpStorage finds files in a team's storage that no version of any
 // project uses; with remove it deletes those found unused at least a day
-// before (and not written in the last week). See remote.CollectGarbage.
+// before (and not written in the last week). See remote.CollectGarbage;
+// on an R3V Cloud team, for its owners and admins, project by project
+// (remote.CollectProjectsGarbage).
 func (a *App) CleanUpStorage(teamID string, remove bool) (*StorageCleanup, error) {
 	store, err := teams.Load()
 	if err != nil {
@@ -197,15 +208,34 @@ func (a *App) CleanUpStorage(teamID string, remove bool) (*StorageCleanup, error
 	}
 	s3, ok := b.(*remote.BucketBackend)
 	if !ok {
-		return nil, errors.New("cleanup works on teams that use S3 or R2 storage")
+		return nil, errors.New("cleanup works on teams that use S3 or R2 storage, and R3V Cloud teams")
 	}
-	rep, err := s3.CollectGarbage(remove)
+	collect := s3.CollectGarbage
+	if remote.ThroughService(s3) {
+		collect = s3.CollectProjectsGarbage // contents kept per project
+	}
+	rep, err := collect(remove)
 	if err != nil {
 		return nil, err
 	}
 	out := &StorageCleanup{Versions: rep.Versions, Stored: rep.Stored, Due: rep.Due, DueBytes: rep.DueBytes,
 		Deleted: rep.Deleted, DeletedBytes: rep.DeletedBytes,
-		Unused: rep.Waiting + rep.Deleted, UnusedBytes: rep.WaitingBytes + rep.DeletedBytes}
+		Unused: rep.Waiting + rep.Deleted, UnusedBytes: rep.WaitingBytes + rep.DeletedBytes, Skipped: []SkippedProject{}}
+	if len(rep.Skipped) > 0 {
+		names := map[string]string{}
+		if ps, err := s3.Projects(); err == nil {
+			for _, p := range ps {
+				names[p.ID] = p.Name
+			}
+		}
+		for _, p := range rep.Skipped {
+			name := names[p.ID]
+			if name == "" {
+				name = p.ID
+			}
+			out.Skipped = append(out.Skipped, SkippedProject{Name: name, Reason: p.Reason})
+		}
+	}
 	if !rep.NextCleanup.IsZero() {
 		out.NextCleanup = rep.NextCleanup.UTC().Format(time.RFC3339)
 	}

@@ -219,7 +219,9 @@ r3v storage-cleanup --delete   # delete those that are due
 ```
 
 Or in the app: Team settings › **Storage cleanup**. For teams on their own
-storage. Deleted projects and uploads that stopped leave files behind. A
+storage, and in Nightly on R3V Cloud for the team's owners and admins (project by
+project: a project whose versions can't all be read is left as it is, and
+named). Deleted projects and uploads that stopped leave files behind. A
 file is deleted only once a cleanup has found it unused a day before and it
 is at least a week old; files a teammate's share in progress relies on are
 never deleted. Deleted files go to a trash in the storage for two weeks

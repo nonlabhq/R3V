@@ -74,6 +74,7 @@ export {
     SessionSummary,
     SetTrackChange,
     SetView,
+    SkippedProject,
     State,
     StepsInfo,
     StorageCleanup,

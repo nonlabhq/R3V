@@ -1,6 +1,7 @@
 # Big files up early
 
-Status: built. Storage teams.
+Status: built. A team's own storage; R3V Cloud in Nightly (with its
+storage cleanup, `remote.HostedCleanup`).
 
 Doing everything for a big file (a video, a long recording) at commit
 time, copying it into the history and then uploading it, would hold the
@@ -40,7 +41,13 @@ every minute (`desktop/preupload.go`).
 - The team's cleanup must not take it before a commit names it. A lease
   lists it (and its pieces) and is never released, so it lasts `leaseLife`
   (14 days). After that, an upload nobody committed is a leftover like any
-  other.
+  other ([storage-cleanup.md](storage-cleanup.md)).
+- On R3V Cloud (Nightly) it goes into the project's own contents
+  (`projects/<pid>/objects/`), as a commit's uploads do, and the lease is
+  the team's (`gc/leases/`, which anyone who writes may write). Its
+  owners' and admins' cleanup, project by project, takes it once the lease
+  has run out, unless a version uses it. Nothing goes up while this
+  computer is signed out of R3V Cloud.
 - Here it is added to `remote-objects` (the team has it) and to
   `preuploaded` with the time. Local cleanup (`Repo.GC`) keeps such entries
   for 12 days, a little less than the lease. A commit after that copies the
@@ -54,8 +61,9 @@ every minute (`desktop/preupload.go`).
 - While a file goes up, a small moving cloud shows by the project in the
   sidebar and by the team's name on the project's page. Its tooltip names
   the file and how far it is.
-- Team Settings → Your setup: **Upload big files in the background**, on
-  unless turned off. It is set per computer (`teams.json`, `noPreupload`).
+- Team Settings → Your setup (R3V Cloud: Uploads): **Upload big files in
+  the background**, on unless turned off. It is set per computer
+  (`teams.json`, `noPreupload`).
 
 ## Not yet
 

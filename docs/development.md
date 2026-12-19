@@ -249,6 +249,7 @@ What is stored:
 - [tree-manifests.md](design/tree-manifests.md) — versions as folder trees
 - [chunked-files.md](design/chunked-files.md) — big files stored in pieces
 - [preupload.md](design/preupload.md) — big files up before the commit
+- [storage-cleanup.md](design/storage-cleanup.md) — deleting what no version uses: a team's own storage, R3V Cloud project by project
 - [als-format-notes.md](design/als-format-notes.md) — findings about Live's `.als` format
 
 Versions and branches:

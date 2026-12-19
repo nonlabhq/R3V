@@ -209,6 +209,8 @@
 "File": "檔案",
 "Files and folders": "檔案與資料夾",
 "Files no version of any project uses — left by deleted projects, or by uploads that stopped — still take space in the bucket. R3V deletes them only once they've been unused for a day and are a week old, so it never takes a file a teammate is sharing right now.": "沒有任何專案版本使用的檔案——來自已刪除的專案或中斷的上傳——仍佔用 bucket 的空間。R3V 只會刪除已閒置一天、且存在超過一週的檔案，所以絕不會刪掉隊友正在分享的檔案。",
+"Files no version of their project uses — left by uploads that stopped, or by big files uploaded early and deleted before a commit — still take space in the team's storage. R3V deletes them only once they've been unused for a day and are a week old, so it never takes a file a teammate is sharing right now.": "所屬專案沒有任何版本使用的檔案——來自中斷的上傳，或提早上傳、在提交前就被刪除的大檔案——仍佔用團隊儲存空間。R3V 只會刪除已閒置一天、且存在超過一週的檔案，所以絕不會刪掉隊友正在分享的檔案。",
+"{project} wasn't cleaned up: {reason}": "{project} 沒有清理：{reason}",
 "Files put back as they were": "檔案已還原成原本的樣子",
 "Find unused files": "尋找未使用的檔案",
 "First version": "第一個版本",

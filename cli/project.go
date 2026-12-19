@@ -904,14 +904,21 @@ func cmdStorageCleanup(args []string) error {
 	}
 	s3, ok := c.(*remote.BucketBackend)
 	if !ok {
-		return errors.New("cleanup works on teams that use S3 or R2 storage")
+		return errors.New("cleanup works on teams that use S3 or R2 storage, and R3V Cloud teams")
 	}
-	rep, err := s3.CollectGarbage(*del)
+	collect := s3.CollectGarbage
+	if remote.ThroughService(s3) {
+		collect = s3.CollectProjectsGarbage // contents kept per project
+	}
+	rep, err := collect(*del)
 	if err != nil {
 		return err
 	}
 	mb := func(n int64) string { return fmt.Sprintf("%.1f MB", float64(n)/(1<<20)) }
 	fmt.Printf("%d files in storage, used by %d versions\n", rep.Stored, rep.Versions)
+	for _, p := range rep.Skipped {
+		fmt.Printf("project %s not cleaned up: %s\n", p.ID, p.Reason)
+	}
 	if rep.Deleted > 0 {
 		fmt.Printf("deleted %d unused files (%s)\n", rep.Deleted, mb(rep.DeletedBytes))
 	}

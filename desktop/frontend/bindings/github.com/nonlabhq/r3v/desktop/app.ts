@@ -382,7 +382,9 @@ export function ChooseProgram(root: string, title: string): $CancellablePromise<
 /**
  * CleanUpStorage finds files in a team's storage that no version of any
  * project uses; with remove it deletes those found unused at least a day
- * before (and not written in the last week). See remote.CollectGarbage.
+ * before (and not written in the last week). See remote.CollectGarbage;
+ * on an R3V Cloud team, for its owners and admins, project by project
+ * (remote.CollectProjectsGarbage).
  */
 export function CleanUpStorage(teamID: string, remove: boolean): $CancellablePromise<$models.StorageCleanup | null> {
     return $Call.ByID(3277129484, teamID, remove).then(($result: any) => {
