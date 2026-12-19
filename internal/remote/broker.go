@@ -470,6 +470,10 @@ func (b *brokerBucket) transfer(method string, newURL func() (string, error), bo
 		resp, err := b.http.Do(req)
 		if err != nil {
 			dog.Stop()
+			if errors.Is(err, ErrStopped) { // stopped on purpose (a cancel): not again
+				cancel()
+				return nil, fmt.Errorf("%s: %w", method, withoutAddress(err))
+			}
 			if ctx.Err() != nil {
 				err = fmt.Errorf("no progress for %v", b.stall)
 			}

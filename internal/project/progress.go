@@ -3,6 +3,7 @@ package project
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -202,6 +203,27 @@ func (c *countingReader) Read(p []byte) (int, error) {
 }
 
 func (c *countingReader) Size() int64 { return c.size }
+
+// Seek rewinds the file (a try of the upload again), taking back what was
+// counted past the new place. Being able to, the upload is sent as it is
+// read: a hosted team's storage would otherwise read it all first, the
+// progress running ahead of what was sent and a cancel unheard meanwhile.
+func (c *countingReader) Seek(off int64, whence int) (int64, error) {
+	s, ok := c.rd.(io.Seeker)
+	if !ok {
+		return 0, errors.New("this upload can't be rewound")
+	}
+	at, err := s.Seek(off, whence)
+	if err != nil {
+		return at, err
+	}
+	c.t.mu.Lock()
+	c.t.bytes += at - c.read
+	c.read = at
+	c.t.reportLocked()
+	c.t.mu.Unlock()
+	return at, nil
+}
 
 // knowSizes remembers the sizes of m's files, so downloads can tell how much
 // is left.

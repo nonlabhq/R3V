@@ -45,23 +45,42 @@ func (r *Repo) OnlyOnBranch(key string) (int, error) {
 			return 0, err
 		}
 	}
-	mine, err := r.ancestors(head)
-	if err != nil {
+	// The other branches' versions, each read once (not once a branch: a
+	// project with many branches and a long history took minutes), then
+	// this branch's back to where they meet.
+	theirs := map[string]bool{}
+	for k, h := range heads {
+		if k != key {
+			if err := r.walkBack(h, theirs, nil); err != nil {
+				return 0, err
+			}
+		}
+	}
+	mine := map[string]bool{}
+	if err := r.walkBack(head, mine, theirs); err != nil {
 		return 0, err
 	}
-	for k, h := range heads {
-		if k == key {
+	return len(mine), nil
+}
+
+// walkBack adds id and its ancestors to seen, not going past those in stop
+// (nor those seen already).
+func (r *Repo) walkBack(id string, seen, stop map[string]bool) error {
+	stack := []string{id}
+	for len(stack) > 0 {
+		cur := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if cur == "" || seen[cur] || stop[cur] {
 			continue
 		}
-		theirs, err := r.ancestors(h)
+		seen[cur] = true
+		m, err := r.Header(cur)
 		if err != nil {
-			return 0, err
+			return err
 		}
-		for id := range theirs {
-			delete(mine, id)
-		}
+		stack = append(stack, m.Parents...)
 	}
-	return len(mine), nil
+	return nil
 }
 
 // ArchiveBranch archives branch key (not main, not the one you are on).

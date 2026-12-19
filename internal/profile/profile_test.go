@@ -38,6 +38,12 @@ func TestDetectedAbleton(t *testing.T) {
 		{"Samples/Thumbs.db", false, true},
 		{"Art/cover.af~lock~", false, true}, // Affinity has the file open
 		{"Art/cover.af", false, false},
+		{"Models/ship.blend1", false, true}, // Blender's backups, in any project
+		{"Models/ship.BLEND12", false, true},
+		{"Models/ship.blend@", false, true},
+		{"Models/ship.blend", false, false},
+		{"Models/ship.blend1.txt", false, false},
+		{"Models/ship.blender", false, false},
 		{".r3v-tmp123", false, true},
 		{"Song.als", false, false},
 		{"Samples/kick.wav", false, false},

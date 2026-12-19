@@ -180,3 +180,75 @@ func TestPreuploadStops(t *testing.T) {
 		t.Errorf("copy left: %v", entries)
 	}
 }
+
+// A file that went up early and was deleted before any commit isn't kept in
+// the team's storage for good: once its upload's lease runs out, storage
+// cleanup finds it unused and deletes it (a cleanup after the next). A file
+// still going to be committed keeps it meanwhile.
+func TestPreuploadOfADeletedFileIsCleanedUp(t *testing.T) {
+	fake := s3test.New("team")
+	t.Cleanup(fake.Close)
+	cfg := remote.Config{URL: "s3+" + fake.URL + "/team/r3v", AccessKey: "key", SecretKey: "secret"}
+	r, _ := Init(newProject(t), "yi")
+	if err := r.SetRemote(remote.EncodeConnectionCode(cfg)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := r.Save("v1", Strategy("fail")); err != nil {
+		t.Fatal(err)
+	}
+	defer func(m int64, s time.Duration) { PreuploadMin, PreuploadStable = m, s }(PreuploadMin, PreuploadStable)
+	PreuploadMin, PreuploadStable = 1000, time.Minute
+	take := strings.Repeat("frame ", 2000)
+	write(t, r.Root, "Video/take.mov", take)
+	cands, _ := r.PreuploadCandidates(time.Now().Add(2 * time.Minute))
+	if len(cands) != 1 {
+		t.Fatalf("candidates: %+v", cands)
+	}
+	c, _ := r.Client()
+	b, _ := remote.Open(cfg)
+	cleanup := func() *remote.GCReport {
+		t.Helper()
+		rep, err := b.(*remote.BucketBackend).CollectGarbage(false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rep
+	}
+
+	// Just up: kept, by its lease and its age.
+	if err := r.Preupload(c, cands[0], nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	r.NotePreuploaded(cands[0].Hash)
+	if rep := cleanup(); rep.Waiting != 0 || rep.Due != 0 {
+		t.Fatalf("a fresh early upload taken for unused: %+v", rep)
+	}
+
+	// Up long ago (its lease run out), the file deleted, never committed:
+	// found unused, on its way out.
+	PreuploadMin = 500
+	old := strings.Repeat("old take ", 200)
+	write(t, r.Root, "Video/old.mov", old)
+	cands, _ = r.PreuploadCandidates(time.Now().Add(2 * time.Minute))
+	if len(cands) != 1 || cands[0].Path != "Video/old.mov" {
+		t.Fatalf("candidates: %+v", cands)
+	}
+	fake.Clock = func() time.Time { return time.Now().Add(-20 * 24 * time.Hour) }
+	if err := r.Preupload(c, cands[0], nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	fake.Clock = nil
+	r.NotePreuploaded(cands[0].Hash)
+	os.Remove(r.Abs("Video/old.mov"))
+	if rep := cleanup(); rep.Waiting != 1 || rep.NextCleanup.IsZero() {
+		t.Fatalf("the deleted file's early upload isn't on its way out: %+v", rep)
+	}
+
+	// The take committed meanwhile is shared whole.
+	if _, _, err := r.Save("with the take", Strategy("fail")); err != nil {
+		t.Fatal(err)
+	}
+	if got := cloneFiles(t, remote.EncodeConnectionCode(cfg), r.Config.Name); got["Video/take.mov"] != take {
+		t.Errorf("a teammate gets %d bytes", len(got["Video/take.mov"]))
+	}
+}

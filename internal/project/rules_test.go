@@ -150,3 +150,26 @@ func TestEnsureRules(t *testing.T) {
 		t.Errorf("broken file changed: %q", did)
 	}
 }
+
+// A commit of some changes takes the files the rules now leave out among
+// them out of the version too: picked, they don't come back as changes.
+func TestPartialCommitOfFilesLeftOut(t *testing.T) {
+	a, _ := team(t)
+	os.MkdirAll(a.Abs("Exports"), 0o755)
+	os.WriteFile(a.Abs("Exports/mix.wav"), []byte("RIFF-mix"), 0o644)
+	os.WriteFile(a.Abs("notes.txt"), []byte("one"), 0o644)
+	if _, _, err := a.Save("a mix", Strategy("fail")); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(a.Abs(profile.FileName), []byte("rules:\n  - ignore: \"Exports/\"\n"), 0o644)
+	os.WriteFile(a.Abs("notes.txt"), []byte("two"), 0o644)
+	a.forgetProfile()
+	a.Only = []string{profile.FileName, "Exports/mix.wav"}
+	if _, _, err := a.Save("leave the exports out", Strategy("fail")); err != nil {
+		t.Fatal(err)
+	}
+	a.Only = nil
+	if st := statusOf(t, a); len(st) != 1 || st["notes.txt"] != "modified" {
+		t.Fatalf("status: %v", st)
+	}
+}
