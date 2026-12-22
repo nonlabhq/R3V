@@ -2,6 +2,7 @@ package project
 
 import (
 	"bytes"
+	"container/heap"
 	"errors"
 	"fmt"
 	"os"
@@ -567,40 +568,71 @@ func (r *Repo) logFrom(heads []string) ([]*Manifest, error) {
 		if _, err := r.Header(h); err != nil {
 			continue
 		}
-		anc, err := r.ancestors(h)
-		if err != nil {
-			return nil, err
-		}
-		for id := range anc {
-			if all[id] == nil {
-				m, err := r.Header(id)
-				if err != nil {
-					return nil, err
-				}
-				all[id] = m
+		// (what an earlier head led to is in all, with all before it)
+		for stack := []string{h}; len(stack) > 0; {
+			id := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			if id == "" || all[id] != nil {
+				continue
 			}
+			m, err := r.Header(id)
+			if err != nil {
+				return nil, err
+			}
+			all[id] = m
+			stack = append(stack, m.Parents...)
 		}
 	}
+	return newestFirst(all), nil
+}
+
+// newestFirst orders versions each before its parents, the newest first
+// where several could come. The versions that could come next are kept in a
+// heap: looking for the newest among all those left, for each one listed,
+// took seconds on a history of thousands.
+func newestFirst(all map[string]*Manifest) []*Manifest {
 	children := map[string]int{} // unlisted children per version
 	for _, m := range all {
 		for _, p := range m.Parents {
 			children[p]++
 		}
 	}
-	var out []*Manifest
-	for len(all) > 0 {
-		// Among versions whose children are all listed, take the newest.
-		var next *Manifest
-		for _, m := range all {
-			if children[m.ID] == 0 && (next == nil || m.Time > next.Time || (m.Time == next.Time && m.ID > next.ID)) {
-				next = m
-			}
-		}
-		out = append(out, next)
-		delete(all, next.ID)
-		for _, p := range next.Parents {
-			children[p]--
+	var next versionHeap // those whose children are all listed
+	for id, m := range all {
+		if children[id] == 0 {
+			next = append(next, m)
 		}
 	}
-	return out, nil
+	heap.Init(&next)
+	out := make([]*Manifest, 0, len(all))
+	for len(next) > 0 {
+		m := heap.Pop(&next).(*Manifest)
+		out = append(out, m)
+		for _, p := range m.Parents {
+			if children[p]--; children[p] == 0 && all[p] != nil {
+				heap.Push(&next, all[p])
+			}
+		}
+	}
+	return out
+}
+
+// versionHeap has the newest version on top (of two made at the same time,
+// the one with the greater id).
+type versionHeap []*Manifest
+
+func (h versionHeap) Len() int { return len(h) }
+func (h versionHeap) Less(i, j int) bool {
+	if h[i].Time != h[j].Time {
+		return h[i].Time > h[j].Time
+	}
+	return h[i].ID > h[j].ID
+}
+func (h versionHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *versionHeap) Push(m any)   { *h = append(*h, m.(*Manifest)) }
+func (h *versionHeap) Pop() any {
+	last := len(*h) - 1
+	m := (*h)[last]
+	*h = (*h)[:last]
+	return m
 }
